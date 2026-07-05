@@ -61,7 +61,7 @@ export default function MemoryPage() {
           className="bg-purple-500 hover:bg-purple-400 text-white rounded-xl px-4 py-2 flex items-center gap-2 transition-colors shadow-[0_0_15px_rgba(168,85,247,0.3)]"
         >
           <Plus className="w-5 h-5" />
-          Teach JARVIS
+          Teach Echo
         </button>
       </div>
 

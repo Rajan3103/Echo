@@ -18,7 +18,7 @@ export default function SettingsPage() {
         <h1 className="text-4xl font-bold tracking-tight text-white mb-2 text-glow">
           System Settings
         </h1>
-        <p className="text-white/60">Configure JARVIS AI core parameters and integrations.</p>
+        <p className="text-white/60">Configure Echo AI core parameters and integrations.</p>
       </motion.div>
 
       <div className="flex flex-col md:flex-row gap-8">
@@ -50,14 +50,14 @@ export default function SettingsPage() {
                 <label className="text-sm font-medium text-white/70">System Name</label>
                 <input 
                   type="text" 
-                  defaultValue="JARVIS Core" 
-                  className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-jarvis-blue/50"
+                  defaultValue="Echo Core" 
+                  className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-echo-blue/50"
                 />
               </div>
 
               <div className="space-y-2">
                 <label className="text-sm font-medium text-white/70">Default LLM Provider</label>
-                <select className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-jarvis-blue/50 appearance-none">
+                <select className="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-echo-blue/50 appearance-none">
                   <option>OpenAI (GPT-4)</option>
                   <option>Google (Gemini Pro)</option>
                   <option>Local (Ollama)</option>
@@ -69,14 +69,14 @@ export default function SettingsPage() {
                   <h4 className="font-medium text-white">Debug Mode</h4>
                   <p className="text-sm text-white/50">Enable verbose system logging</p>
                 </div>
-                <div className="w-12 h-6 bg-jarvis-blue/20 rounded-full relative cursor-pointer border border-jarvis-blue/50">
-                   <div className="absolute left-6 top-1 w-4 h-4 bg-jarvis-blue rounded-full shadow-[0_0_10px_#38bdf8]" />
+                <div className="w-12 h-6 bg-echo-blue/20 rounded-full relative cursor-pointer border border-echo-blue/50">
+                   <div className="absolute left-6 top-1 w-4 h-4 bg-echo-blue rounded-full shadow-[0_0_10px_#38bdf8]" />
                 </div>
               </div>
             </div>
             
             <div className="mt-8 flex justify-end">
-              <button className="bg-jarvis-blue text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-400 transition-colors">
+              <button className="bg-echo-blue text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-400 transition-colors">
                 Save Changes
               </button>
             </div>

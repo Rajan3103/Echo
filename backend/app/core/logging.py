@@ -11,4 +11,4 @@ def setup_logging():
     logging.getLogger("uvicorn.access").setLevel(logging.INFO)
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
-logger = logging.getLogger("jarvis")
+logger = logging.getLogger("echo")

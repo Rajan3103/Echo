@@ -95,7 +95,7 @@ async def chat_stream(
         memories = await search_memories(current_user.id, request.message, limit=3)
         if memories:
             memory_context = "\n".join([f"- {m['content']} (Type: {m['type']})" for m in memories])
-            system_prompt = conv.system_prompt or "You are JARVIS, a helpful AI operating system."
+            system_prompt = conv.system_prompt or "You are Echo, a helpful AI operating system."
             system_prompt += f"\n\nContextual Memories Retrieved for this turn:\n{memory_context}"
             message_dicts.append({"role": "system", "content": system_prompt})
     except Exception as e:
@@ -109,7 +109,7 @@ async def chat_stream(
     # 4. Generate SSE Stream
     async def sse_generator():
         full_response = ""
-        async for chunk in generate_chat_stream(request.provider, request.model, message_dicts):
+        async for chunk in generate_chat_stream(request.provider, request.model, message_dicts, db, current_user.id):
             yield chunk
             # Extract content from chunk if it's not an error or [DONE]
             # This is a bit hacky to parse json from SSE in the generator for saving DB, 

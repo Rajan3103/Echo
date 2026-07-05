@@ -174,8 +174,8 @@ export default function ChatPage() {
         {/* Top Header */}
         <div className="h-16 border-b border-white/5 flex items-center justify-between px-6 bg-black/10 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-jarvis-blue/20 flex items-center justify-center border border-jarvis-blue/30">
-              <Bot className="w-5 h-5 text-jarvis-blue" />
+            <div className="w-8 h-8 rounded bg-echo-blue/20 flex items-center justify-center border border-echo-blue/30">
+              <Bot className="w-5 h-5 text-echo-blue" />
             </div>
             <div>
               <h2 className="text-white font-medium text-sm">
@@ -208,12 +208,12 @@ export default function ChatPage() {
         <div className="flex-1 overflow-y-auto scroll-smooth custom-scrollbar">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center px-4">
-               <div className="w-16 h-16 rounded-2xl bg-jarvis-blue/10 flex items-center justify-center border border-jarvis-blue/20 mb-6">
-                 <Bot className="w-8 h-8 text-jarvis-blue" />
+               <div className="w-16 h-16 rounded-2xl bg-echo-blue/10 flex items-center justify-center border border-echo-blue/20 mb-6">
+                 <Bot className="w-8 h-8 text-echo-blue" />
                </div>
                <h1 className="text-2xl font-bold text-white mb-2">How can I help you today?</h1>
                <p className="text-white/50 text-sm max-w-md">
-                 I am JARVIS, your advanced AI operating system. I can analyze data, write code, or help you manage your tasks.
+                 I am Echo, your advanced AI operating system. I can analyze data, write code, or help you manage your tasks.
                </p>
             </div>
           ) : (

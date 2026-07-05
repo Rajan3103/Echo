@@ -57,7 +57,7 @@ export function ChatInput({ onSend, isStreaming, onStop }: ChatInputProps) {
         </div>
       )}
       
-      <div className="relative flex items-end gap-2 bg-[#1a1f2e] border border-white/10 rounded-2xl shadow-xl p-2 transition-all focus-within:border-jarvis-blue/50 focus-within:ring-1 focus-within:ring-jarvis-blue/50">
+      <div className="relative flex items-end gap-2 bg-[#1a1f2e] border border-white/10 rounded-2xl shadow-xl p-2 transition-all focus-within:border-echo-blue/50 focus-within:ring-1 focus-within:ring-echo-blue/50">
         <button 
           onClick={() => fileInputRef.current?.click()}
           className="p-3 text-white/40 hover:text-white transition-colors shrink-0 rounded-xl hover:bg-white/5"
@@ -77,7 +77,7 @@ export function ChatInput({ onSend, isStreaming, onStop }: ChatInputProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Message JARVIS..."
+          placeholder="Message Echo..."
           className="flex-1 max-h-[200px] min-h-[44px] bg-transparent text-white placeholder:text-white/30 resize-none outline-none py-3 overflow-y-auto custom-scrollbar"
           rows={1}
         />
@@ -93,14 +93,14 @@ export function ChatInput({ onSend, isStreaming, onStop }: ChatInputProps) {
           <button 
             onClick={handleSubmit}
             disabled={!text.trim() && files.length === 0}
-            className="p-3 bg-jarvis-blue hover:bg-blue-500 text-white transition-colors shrink-0 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_10px_rgba(56,189,248,0.3)]"
+            className="p-3 bg-echo-blue hover:bg-blue-500 text-white transition-colors shrink-0 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_10px_rgba(56,189,248,0.3)]"
           >
             <Send className="w-5 h-5" />
           </button>
         )}
       </div>
       <div className="text-center mt-2">
-        <span className="text-[10px] text-white/30">JARVIS can make mistakes. Consider verifying important information.</span>
+        <span className="text-[10px] text-white/30">Echo can make mistakes. Consider verifying important information.</span>
       </div>
     </div>
   );

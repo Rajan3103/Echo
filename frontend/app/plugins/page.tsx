@@ -19,7 +19,7 @@ export default function PluginsPage() {
           <h1 className="text-4xl font-bold tracking-tight text-white mb-2 text-glow">
             Plugin Ecosystem
           </h1>
-          <p className="text-white/60">Extend JARVIS capabilities with modular plugins.</p>
+          <p className="text-white/60">Extend Echo capabilities with modular plugins.</p>
         </motion.div>
       </div>
 
@@ -52,7 +52,7 @@ export default function PluginsPage() {
                   Installed
                 </button>
               ) : (
-                <button className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-jarvis-blue/10 text-jarvis-blue border border-jarvis-blue/20 hover:bg-jarvis-blue/20 transition-colors">
+                <button className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-echo-blue/10 text-echo-blue border border-echo-blue/20 hover:bg-echo-blue/20 transition-colors">
                   <Download className="w-4 h-4" />
                   Install Plugin
                 </button>

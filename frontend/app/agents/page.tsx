@@ -5,7 +5,7 @@ import { Bot, Terminal, Code, Cpu, Activity, Settings } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 const agents = [
-  { id: "core", name: "JARVIS Core", role: "Orchestrator", status: "online", load: "12%", icon: Cpu },
+  { id: "core", name: "Echo Core", role: "Orchestrator", status: "online", load: "12%", icon: Cpu },
   { id: "dev", name: "DevX Agent", role: "Code Generator", status: "online", load: "45%", icon: Code },
   { id: "sys", name: "SysAdmin", role: "Infrastructure", status: "standby", load: "0%", icon: Terminal },
   { id: "research", name: "DeepSearch", role: "Data Analyst", status: "busy", load: "89%", icon: Activity },
@@ -27,7 +27,7 @@ export default function AgentsPage() {
             <div className="flex items-start justify-between mb-6">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                  <agent.icon className="w-6 h-6 text-jarvis-blue" />
+                  <agent.icon className="w-6 h-6 text-echo-blue" />
                 </div>
                 <div>
                   <h3 className="text-xl font-semibold text-white">{agent.name}</h3>
@@ -55,7 +55,7 @@ export default function AgentsPage() {
                 <div className="flex items-center gap-2">
                   <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
                     <div 
-                      className="h-full bg-jarvis-blue rounded-full" 
+                      className="h-full bg-echo-blue rounded-full" 
                       style={{ width: agent.load }} 
                     />
                   </div>

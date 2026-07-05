@@ -41,7 +41,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground bg-[#060913] selection:bg-jarvis-blue/30 selection:text-white antialiased overflow-hidden;
+    @apply bg-background text-foreground bg-[#060913] selection:bg-echo-blue/30 selection:text-white antialiased overflow-hidden;
     background-image: 
       radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.1) 0%, transparent 70%),
       radial-gradient(circle at 100% 100%, rgba(56, 189, 248, 0.05) 0%, transparent 50%);
@@ -51,10 +51,10 @@
 
 @layer utilities {
   .glass-panel {
-    @apply bg-jarvis-glass backdrop-blur-xl border border-white/5 shadow-2xl;
+    @apply bg-echo-glass backdrop-blur-xl border border-white/5 shadow-2xl;
   }
   .glass-card {
-    @apply bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl transition-all duration-300 hover:border-jarvis-blue/50 hover:bg-white/10 hover:shadow-[0_0_20px_rgba(56,189,248,0.2)];
+    @apply bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl transition-all duration-300 hover:border-echo-blue/50 hover:bg-white/10 hover:shadow-[0_0_20px_rgba(56,189,248,0.2)];
   }
   .text-glow {
     text-shadow: 0 0 10px rgba(56,189,248,0.5);

@@ -3,7 +3,7 @@ from pydantic import AnyHttpUrl, PostgresDsn, validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "JARVIS AI"
+    PROJECT_NAME: str = "Echo AI"
     API_V1_STR: str = "/api/v1"
     SECRET_KEY: str = "supersecretkey_please_change_in_production"
     
@@ -11,9 +11,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: List[str] = ["http://localhost:3000"]
     
     # Database
-    POSTGRES_USER: str = "jarvis"
-    POSTGRES_PASSWORD: str = "jarvis_secret"
-    POSTGRES_DB: str = "jarvis_db"
+    POSTGRES_USER: str = "echo"
+    POSTGRES_PASSWORD: str = "echo_secret"
+    POSTGRES_DB: str = "echo_db"
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: str = "5432"
     DATABASE_URL: Optional[str] = None

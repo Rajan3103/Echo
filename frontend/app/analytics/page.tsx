@@ -17,7 +17,7 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <GlassCard delay={0.1}>
           <div className="flex items-center gap-3 mb-2">
-            <Activity className="w-5 h-5 text-jarvis-blue" />
+            <Activity className="w-5 h-5 text-echo-blue" />
             <h3 className="text-sm font-medium text-white/50">Total Requests</h3>
           </div>
           <div className="text-3xl font-bold text-white">12,450</div>
@@ -55,7 +55,7 @@ export default function AnalyticsPage() {
                   initial={{ height: 0 }}
                   animate={{ height: `${height}%` }}
                   transition={{ duration: 1, delay: 0.5 + (i * 0.1), ease: "easeOut" }}
-                  className="w-full bg-jarvis-blue/40 rounded-t-sm border-t border-jarvis-blue relative group-hover:bg-jarvis-blue/60 transition-colors"
+                  className="w-full bg-echo-blue/40 rounded-t-sm border-t border-echo-blue relative group-hover:bg-echo-blue/60 transition-colors"
                 >
                   {/* Tooltip on hover */}
                   <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-white/10 backdrop-blur-md px-2 py-1 rounded text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none border border-white/10">

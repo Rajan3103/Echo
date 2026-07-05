@@ -22,7 +22,7 @@ export function ChatMessage({ role, content }: ChatMessageProps) {
 
   return (
     <div className={`flex gap-4 w-full ${isAI ? "bg-white/[0.02] border-y border-white/5 py-6 px-4 md:px-8" : "py-6 px-4 md:px-8"}`}>
-      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isAI ? "bg-jarvis-blue/20 text-jarvis-blue border border-jarvis-blue/30" : "bg-white/10 text-white"}`}>
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isAI ? "bg-echo-blue/20 text-echo-blue border border-echo-blue/30" : "bg-white/10 text-white"}`}>
         {isAI ? <Bot className="w-5 h-5" /> : <User className="w-5 h-5" />}
       </div>
       
@@ -60,9 +60,9 @@ export function ChatMessage({ role, content }: ChatMessageProps) {
           </ReactMarkdown>
         ) : (
           <div className="flex items-center gap-1 h-6">
-            <span className="w-2 h-2 bg-jarvis-blue rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-            <span className="w-2 h-2 bg-jarvis-blue rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-            <span className="w-2 h-2 bg-jarvis-blue rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+            <span className="w-2 h-2 bg-echo-blue rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+            <span className="w-2 h-2 bg-echo-blue rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+            <span className="w-2 h-2 bg-echo-blue rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
           </div>
         )}
       </div>

@@ -11,7 +11,7 @@ embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
 
 def get_collection(user_id: int):
     client = ChromaDBClient.get_client()
-    return client.get_or_create_collection(name=f"jarvis_memories_user_{user_id}")
+    return client.get_or_create_collection(name=f"echo_memories_user_{user_id}")
 
 async def add_memory(db: AsyncSession, user_id: int, content: str, memory_type: str, category: str) -> Memory:
     # 1. Save to Postgres

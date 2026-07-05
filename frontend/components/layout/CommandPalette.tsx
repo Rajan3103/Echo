@@ -65,14 +65,14 @@ export function CommandPalette() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: -20 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="w-full max-w-2xl bg-jarvis-dark/90 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-[0_0_50px_rgba(56,189,248,0.1)] overflow-hidden pointer-events-auto flex flex-col"
+              className="w-full max-w-2xl bg-echo-dark/90 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-[0_0_50px_rgba(56,189,248,0.1)] overflow-hidden pointer-events-auto flex flex-col"
             >
               {/* Search Input */}
               <div className="flex items-center px-4 border-b border-white/10">
-                <Search className="w-5 h-5 text-jarvis-blue mr-3" />
+                <Search className="w-5 h-5 text-echo-blue mr-3" />
                 <input
                   type="text"
-                  placeholder="Ask JARVIS or type a command..."
+                  placeholder="Ask Echo or type a command..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   autoFocus
@@ -88,7 +88,7 @@ export function CommandPalette() {
               <div className="max-h-[60vh] overflow-y-auto p-2 hide-scrollbar">
                 {filteredCommands.length === 0 ? (
                   <div className="py-14 text-center text-white/40">
-                    No results found. Press Enter to ask JARVIS.
+                    No results found. Press Enter to ask Echo.
                   </div>
                 ) : (
                   <div className="flex flex-col gap-1">
@@ -99,12 +99,12 @@ export function CommandPalette() {
                         className="flex items-center justify-between px-4 py-3 rounded-xl hover:bg-white/5 group transition-colors text-left"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="p-2 rounded-lg bg-white/5 group-hover:bg-jarvis-blue/10 group-hover:text-jarvis-blue text-white/60 transition-colors">
+                          <div className="p-2 rounded-lg bg-white/5 group-hover:bg-echo-blue/10 group-hover:text-echo-blue text-white/60 transition-colors">
                             <cmd.icon className="w-5 h-5" />
                           </div>
                           <span className="text-white/80 group-hover:text-white transition-colors">{cmd.name}</span>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-white/20 group-hover:text-jarvis-blue opacity-0 group-hover:opacity-100 transition-all -translate-x-2 group-hover:translate-x-0" />
+                        <ArrowRight className="w-4 h-4 text-white/20 group-hover:text-echo-blue opacity-0 group-hover:opacity-100 transition-all -translate-x-2 group-hover:translate-x-0" />
                       </button>
                     ))}
                   </div>

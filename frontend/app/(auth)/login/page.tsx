@@ -39,11 +39,11 @@ export default function LoginPage() {
   return (
     <GlassCard className="w-full">
       <div className="text-center mb-8">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-jarvis-blue to-blue-600 flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.5)] mx-auto mb-4">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-echo-blue to-blue-600 flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.5)] mx-auto mb-4">
           <span className="text-white font-bold text-2xl">J</span>
         </div>
         <h1 className="text-2xl font-bold text-white text-glow">Welcome Back</h1>
-        <p className="text-white/50 text-sm mt-2">Log in to your JARVIS Core</p>
+        <p className="text-white/50 text-sm mt-2">Log in to your Echo Core</p>
       </div>
 
       <form onSubmit={handleLogin} className="space-y-4">
@@ -56,7 +56,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Email address"
-              className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-white/40 focus:outline-none focus:border-jarvis-blue/50 focus:ring-1 focus:ring-jarvis-blue/50 transition-all"
+              className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-white/40 focus:outline-none focus:border-echo-blue/50 focus:ring-1 focus:ring-echo-blue/50 transition-all"
             />
           </div>
         </div>
@@ -70,11 +70,11 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Password"
-              className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-white/40 focus:outline-none focus:border-jarvis-blue/50 focus:ring-1 focus:ring-jarvis-blue/50 transition-all"
+              className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-white/40 focus:outline-none focus:border-echo-blue/50 focus:ring-1 focus:ring-echo-blue/50 transition-all"
             />
           </div>
           <div className="flex justify-end">
-            <Link href="/forgot-password" className="text-xs text-jarvis-blue hover:text-blue-400">
+            <Link href="/forgot-password" className="text-xs text-echo-blue hover:text-blue-400">
               Forgot password?
             </Link>
           </div>
@@ -83,7 +83,7 @@ export default function LoginPage() {
         <button 
           type="submit" 
           disabled={isLoading}
-          className="w-full bg-jarvis-blue text-white rounded-xl py-3 font-medium flex items-center justify-center gap-2 hover:bg-blue-400 transition-colors shadow-[0_0_20px_rgba(56,189,248,0.3)] disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full bg-echo-blue text-white rounded-xl py-3 font-medium flex items-center justify-center gap-2 hover:bg-blue-400 transition-colors shadow-[0_0_20px_rgba(56,189,248,0.3)] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
             <>Sign In <ArrowRight className="w-4 h-4" /></>
@@ -113,7 +113,7 @@ export default function LoginPage() {
 
       <p className="mt-8 text-center text-sm text-white/50">
         Don't have an account?{" "}
-        <Link href="/register" className="text-jarvis-blue hover:text-blue-400">
+        <Link href="/register" className="text-echo-blue hover:text-blue-400">
           Sign up
         </Link>
       </p>

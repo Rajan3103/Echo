@@ -26,15 +26,15 @@ export function Sidebar() {
       initial={{ x: -300, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
-      className="w-72 h-screen fixed left-0 top-0 border-r border-white/5 bg-jarvis-darker/50 backdrop-blur-2xl flex flex-col z-40"
+      className="w-72 h-screen fixed left-0 top-0 border-r border-white/5 bg-echo-darker/50 backdrop-blur-2xl flex flex-col z-40"
     >
       {/* Brand Header */}
       <div className="h-20 flex items-center px-8 border-b border-white/5">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-jarvis-blue to-blue-600 flex items-center justify-center shadow-[0_0_15px_rgba(56,189,248,0.5)]">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-echo-blue to-blue-600 flex items-center justify-center shadow-[0_0_15px_rgba(56,189,248,0.5)]">
             <span className="text-white font-bold text-lg">J</span>
           </div>
-          <span className="text-xl font-semibold tracking-wide text-white text-glow">JARVIS AI</span>
+          <span className="text-xl font-semibold tracking-wide text-white text-glow">Echo AI</span>
         </div>
       </div>
 
@@ -61,7 +61,7 @@ export function Sidebar() {
               )}
               
               <div className="flex items-center gap-4 relative z-10">
-                <item.icon className={cn("w-5 h-5", isActive ? "text-jarvis-blue" : "group-hover:text-jarvis-blue transition-colors")} />
+                <item.icon className={cn("w-5 h-5", isActive ? "text-echo-blue" : "group-hover:text-echo-blue transition-colors")} />
                 <span className="font-medium">{item.name}</span>
               </div>
               
@@ -80,7 +80,7 @@ export function Sidebar() {
             pathname === "/settings" ? "bg-white/10 text-white" : "text-white/60 hover:bg-white/5 hover:text-white"
           )}
         >
-          <Settings className={cn("w-5 h-5", pathname === "/settings" ? "text-jarvis-blue" : "group-hover:text-jarvis-blue")} />
+          <Settings className={cn("w-5 h-5", pathname === "/settings" ? "text-echo-blue" : "group-hover:text-echo-blue")} />
           <span className="font-medium">System Settings</span>
         </Link>
       </div>

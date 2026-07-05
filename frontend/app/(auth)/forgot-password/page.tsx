@@ -39,7 +39,7 @@ export default function ForgotPasswordPage() {
         <p className="text-white/60 text-sm mb-8">
           If an account exists for {email}, we have sent a password reset link.
         </p>
-        <Link href="/login" className="text-jarvis-blue font-medium hover:text-blue-400">
+        <Link href="/login" className="text-echo-blue font-medium hover:text-blue-400">
           Return to login
         </Link>
       </GlassCard>
@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Email address"
-              className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-white/40 focus:outline-none focus:border-jarvis-blue/50 focus:ring-1 focus:ring-jarvis-blue/50 transition-all"
+              className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-white/40 focus:outline-none focus:border-echo-blue/50 focus:ring-1 focus:ring-echo-blue/50 transition-all"
             />
           </div>
         </div>
@@ -71,7 +71,7 @@ export default function ForgotPasswordPage() {
         <button 
           type="submit" 
           disabled={isLoading}
-          className="w-full bg-jarvis-blue text-white rounded-xl py-3 font-medium flex items-center justify-center gap-2 hover:bg-blue-400 transition-colors shadow-[0_0_20px_rgba(56,189,248,0.3)] mt-6 disabled:opacity-50"
+          className="w-full bg-echo-blue text-white rounded-xl py-3 font-medium flex items-center justify-center gap-2 hover:bg-blue-400 transition-colors shadow-[0_0_20px_rgba(56,189,248,0.3)] mt-6 disabled:opacity-50"
         >
           {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
              <>Send Reset Link <ArrowRight className="w-4 h-4" /></>
@@ -81,7 +81,7 @@ export default function ForgotPasswordPage() {
 
       <p className="mt-8 text-center text-sm text-white/50">
         Remember your password?{" "}
-        <Link href="/login" className="text-jarvis-blue hover:text-blue-400">
+        <Link href="/login" className="text-echo-blue hover:text-blue-400">
           Sign in
         </Link>
       </p>

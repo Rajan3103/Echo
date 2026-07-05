@@ -42,7 +42,7 @@ export function AddMemoryModal({ isOpen, onClose, onSuccess }: AddMemoryModalPro
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
       <GlassCard className="w-full max-w-md animate-in fade-in zoom-in duration-200">
         <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-4">
-          <h2 className="text-xl font-semibold text-white">Teach JARVIS</h2>
+          <h2 className="text-xl font-semibold text-white">Teach Echo</h2>
           <button onClick={onClose} className="p-1 hover:bg-white/10 rounded text-white/50 hover:text-white">
             <X className="w-5 h-5" />
           </button>
@@ -54,7 +54,7 @@ export function AddMemoryModal({ isOpen, onClose, onSuccess }: AddMemoryModalPro
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-jarvis-blue/50"
+              className="w-full bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-echo-blue/50"
             >
               <option value="preferences">Preferences</option>
               <option value="people">People</option>
@@ -70,7 +70,7 @@ export function AddMemoryModal({ isOpen, onClose, onSuccess }: AddMemoryModalPro
             <select
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="w-full bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-jarvis-blue/50"
+              className="w-full bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-echo-blue/50"
             >
               <option value="semantic">Semantic (Facts)</option>
               <option value="episodic">Episodic (Events)</option>
@@ -87,7 +87,7 @@ export function AddMemoryModal({ isOpen, onClose, onSuccess }: AddMemoryModalPro
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="e.g., I prefer Python for backend development."
-              className="w-full bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-jarvis-blue/50 min-h-[100px] resize-none"
+              className="w-full bg-black/40 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-echo-blue/50 min-h-[100px] resize-none"
             />
           </div>
 
@@ -102,7 +102,7 @@ export function AddMemoryModal({ isOpen, onClose, onSuccess }: AddMemoryModalPro
             <button
               type="submit"
               disabled={isLoading || !content.trim()}
-              className="bg-jarvis-blue text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-500 transition-colors flex items-center gap-2 disabled:opacity-50"
+              className="bg-echo-blue text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-500 transition-colors flex items-center gap-2 disabled:opacity-50"
             >
               {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               Save Memory

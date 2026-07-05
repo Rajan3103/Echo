@@ -19,7 +19,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.PROJECT_NAME,
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    description="Backend API for JARVIS AI Personal Operating System",
+    description="Backend API for Echo AI Personal Operating System",
     lifespan=lifespan
 )
 
@@ -37,4 +37,4 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 
 @app.get("/")
 async def root():
-    return {"message": "Welcome to JARVIS AI"}
+    return {"message": "Welcome to Echo AI"}

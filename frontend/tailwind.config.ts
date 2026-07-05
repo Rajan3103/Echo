@@ -52,7 +52,7 @@ const config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        jarvis: {
+        echo: {
           blue: "#38bdf8",
           dark: "#0B101E",
           darker: "#060913",

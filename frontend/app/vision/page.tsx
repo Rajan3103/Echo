@@ -29,18 +29,18 @@ export default function VisionPage() {
           <Camera className="w-16 h-16 text-white/10 absolute" />
 
           {/* HUD Overlay */}
-          <div className="absolute inset-4 border border-jarvis-blue/30 rounded-xl pointer-events-none">
+          <div className="absolute inset-4 border border-echo-blue/30 rounded-xl pointer-events-none">
             {/* Corner Markers */}
-            <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-jarvis-blue" />
-            <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-jarvis-blue" />
-            <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-jarvis-blue" />
-            <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-jarvis-blue" />
+            <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-echo-blue" />
+            <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-echo-blue" />
+            <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-echo-blue" />
+            <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-echo-blue" />
             
             {/* Scanning Line */}
             <motion.div 
               animate={{ y: ["0%", "100%", "0%"] }}
               transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
-              className="absolute left-0 right-0 h-0.5 bg-jarvis-blue/50 shadow-[0_0_10px_#38bdf8]"
+              className="absolute left-0 right-0 h-0.5 bg-echo-blue/50 shadow-[0_0_10px_#38bdf8]"
             />
           </div>
 
@@ -70,7 +70,7 @@ export default function VisionPage() {
         <div className="flex flex-col gap-4 overflow-y-auto hide-scrollbar">
           <GlassCard className="p-4">
             <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-              <ScanLine className="w-4 h-4 text-jarvis-blue" />
+              <ScanLine className="w-4 h-4 text-echo-blue" />
               Detected Objects
             </h3>
             <div className="space-y-3">
@@ -91,7 +91,7 @@ export default function VisionPage() {
 
           <GlassCard className="p-4 flex-1">
             <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-jarvis-blue" />
+              <AlertCircle className="w-4 h-4 text-echo-blue" />
               Scene Context
             </h3>
             <p className="text-sm text-white/60 leading-relaxed">

@@ -3,16 +3,17 @@
 import { motion } from "framer-motion";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Activity, Brain, Cpu, Database, Network, ShieldAlert, Users, Zap } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const stats = [
-  { name: "Core Intelligence", value: "99.9%", icon: Brain, color: "text-jarvis-blue" },
+  { name: "Core Intelligence", value: "99.9%", icon: Brain, color: "text-echo-blue" },
   { name: "Memory Nodes", value: "4.2M", icon: Database, color: "text-purple-400" },
   { name: "Active Agents", value: "12", icon: Users, color: "text-green-400" },
   { name: "System Load", value: "24%", icon: Cpu, color: "text-orange-400" },
 ];
 
 const activityLog = [
-  { time: "10:42 AM", event: "Analyzed code repository 'Jarvis'", type: "info" },
+  { time: "10:42 AM", event: "Analyzed code repository 'Echo'", type: "info" },
   { time: "10:38 AM", event: "Optimized vector embeddings", type: "success" },
   { time: "10:15 AM", event: "Detected unusual API latency", type: "warning" },
   { time: "09:00 AM", event: "System boot sequence completed", type: "info" },
@@ -32,7 +33,7 @@ export default function Dashboard() {
             System Overview
           </h1>
           <p className="text-white/60">
-            JARVIS Core OS v1.0.0 is running optimally.
+            Echo Core OS v1.0.0 is running optimally.
           </p>
         </div>
         <div className="flex items-center gap-3 bg-white/5 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
@@ -66,7 +67,7 @@ export default function Dashboard() {
           <GlassCard delay={0.4} className="h-96 flex flex-col">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                <Network className="w-5 h-5 text-jarvis-blue" />
+                <Network className="w-5 h-5 text-echo-blue" />
                 Neural Processing Activity
               </h3>
               <div className="text-xs text-white/40 font-mono">Live Feed</div>
@@ -74,10 +75,10 @@ export default function Dashboard() {
             
             <div className="flex-1 relative flex items-center justify-center border border-white/5 rounded-xl bg-black/20 overflow-hidden group">
               {/* Abstract visualization of a neural network or activity */}
-              <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity duration-1000 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-jarvis-blue/40 via-transparent to-transparent" />
+              <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity duration-1000 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-echo-blue/40 via-transparent to-transparent" />
               
               <div className="relative z-10 text-center">
-                <Activity className="w-16 h-16 text-jarvis-blue/50 mx-auto mb-4 animate-pulse-glow" />
+                <Activity className="w-16 h-16 text-echo-blue/50 mx-auto mb-4 animate-pulse-glow" />
                 <p className="text-white/40 text-sm font-mono tracking-widest">AWAITING INPUT_STREAM</p>
               </div>
 
@@ -116,10 +117,10 @@ export default function Dashboard() {
             <div className="space-y-6 relative before:absolute before:inset-0 before:ml-2.5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-white/10 before:to-transparent">
               {activityLog.map((log, i) => (
                 <div key={i} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                  <div className="flex items-center justify-center w-5 h-5 rounded-full border border-white/20 bg-jarvis-darker text-jarvis-blue/50 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                  <div className="flex items-center justify-center w-5 h-5 rounded-full border border-white/20 bg-echo-darker text-echo-blue/50 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
                     <div className={cn(
                       "w-2 h-2 rounded-full",
-                      log.type === "info" ? "bg-jarvis-blue" :
+                      log.type === "info" ? "bg-echo-blue" :
                       log.type === "success" ? "bg-green-500" :
                       "bg-orange-500"
                     )} />

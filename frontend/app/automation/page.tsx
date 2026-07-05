@@ -24,7 +24,7 @@ export default function AutomationPage() {
         <motion.button 
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="flex items-center gap-2 bg-jarvis-blue text-white px-5 py-2.5 rounded-xl font-medium shadow-[0_0_20px_rgba(56,189,248,0.4)] hover:bg-blue-400 transition-colors"
+          className="flex items-center gap-2 bg-echo-blue text-white px-5 py-2.5 rounded-xl font-medium shadow-[0_0_20px_rgba(56,189,248,0.4)] hover:bg-blue-400 transition-colors"
         >
           <Plus className="w-5 h-5" />
           New Workflow
@@ -35,8 +35,8 @@ export default function AutomationPage() {
         {workflows.map((wf, i) => (
           <GlassCard key={wf.id} delay={i * 0.1} className="flex items-center justify-between p-4 group">
             <div className="flex items-center gap-6">
-              <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-white/5 border border-white/10 group-hover:border-jarvis-blue/50 transition-colors">
-                <GitMerge className="w-6 h-6 text-white/70 group-hover:text-jarvis-blue" />
+              <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-white/5 border border-white/10 group-hover:border-echo-blue/50 transition-colors">
+                <GitMerge className="w-6 h-6 text-white/70 group-hover:text-echo-blue" />
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-white">{wf.name}</h3>
@@ -56,7 +56,7 @@ export default function AutomationPage() {
               <button className="p-2 text-white/40 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
                 <Settings2 className="w-5 h-5" />
               </button>
-              <button className="p-2 text-white/40 hover:text-jarvis-blue hover:bg-jarvis-blue/10 rounded-lg transition-colors">
+              <button className="p-2 text-white/40 hover:text-echo-blue hover:bg-echo-blue/10 rounded-lg transition-colors">
                 <Play className="w-5 h-5 ml-0.5" />
               </button>
             </div>
