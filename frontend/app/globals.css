@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+ 
+@layer base {
+  :root {
+    --background: 226 47% 8%; /* Deep Space Blue #0B101E */
+    --foreground: 210 40% 98%;
+
+    --card: 226 47% 8%;
+    --card-foreground: 210 40% 98%;
+ 
+    --popover: 226 47% 8%;
+    --popover-foreground: 210 40% 98%;
+ 
+    --primary: 201 96% 60%; /* Bright Sky Blue #38bdf8 */
+    --primary-foreground: 226 47% 8%;
+ 
+    --secondary: 226 47% 12%;
+    --secondary-foreground: 210 40% 98%;
+ 
+    --muted: 226 47% 15%;
+    --muted-foreground: 215 20.2% 65.1%;
+ 
+    --accent: 226 47% 15%;
+    --accent-foreground: 210 40% 98%;
+ 
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+ 
+    --border: 226 47% 15%;
+    --input: 226 47% 15%;
+    --ring: 201 96% 60%;
+    
+    --radius: 1rem;
+  }
+}
+ 
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground bg-[#060913] selection:bg-jarvis-blue/30 selection:text-white antialiased overflow-hidden;
+    background-image: 
+      radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.1) 0%, transparent 70%),
+      radial-gradient(circle at 100% 100%, rgba(56, 189, 248, 0.05) 0%, transparent 50%);
+    background-attachment: fixed;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply bg-jarvis-glass backdrop-blur-xl border border-white/5 shadow-2xl;
+  }
+  .glass-card {
+    @apply bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl transition-all duration-300 hover:border-jarvis-blue/50 hover:bg-white/10 hover:shadow-[0_0_20px_rgba(56,189,248,0.2)];
+  }
+  .text-glow {
+    text-shadow: 0 0 10px rgba(56,189,248,0.5);
+  }
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
