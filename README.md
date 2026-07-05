@@ -1,4 +1,4 @@
-# JARVIS AI - Personal AI Operating System
+# ECHO AI - Personal AI Operating System
 
 JARVIS AI is a modular, scalable, and enterprise-grade Personal AI Operating System.
 
