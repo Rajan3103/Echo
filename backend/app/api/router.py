@@ -5,7 +5,7 @@ from app.api.memory import router as memory_router
 from app.api.voice import router as voice_router
 from app.api.planner import router as planner_router
 
-from app.api import auth, users, tools, memory, voice, planner, coding, research, email, calendar, github, vscode, plugins
+from app.api import auth, users, tools, memory, voice, planner, coding, research, email, calendar, github, vscode, plugins, orchestrator
 
 api_router = APIRouter()
 
@@ -21,6 +21,7 @@ api_router.include_router(calendar.router, prefix="/calendar", tags=["calendar"]
 api_router.include_router(github.router, prefix="/github", tags=["github"])
 api_router.include_router(vscode.router, prefix="/vscode", tags=["vscode"])
 api_router.include_router(plugins.router, prefix="/plugins", tags=["plugins"])
+api_router.include_router(orchestrator.router, prefix="/orchestrator", tags=["orchestrator"])
 
 @api_router.get("/health")
 async def health_check():
