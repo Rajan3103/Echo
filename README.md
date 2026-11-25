@@ -1,4 +1,4 @@
-# Echo AI - Personal AI Operating System
+# Echo AI - Personal AI Operating Systemss
 
 Echo AI is a modular, scalable, and enterprise-grade Personal AI Operating System.
 
