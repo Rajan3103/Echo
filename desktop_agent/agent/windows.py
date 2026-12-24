@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import psutil
+import pythoncom
 import pyperclip
 import pywintypes
 import screen_brightness_control as sbc
@@ -86,6 +87,10 @@ class WindowsOS:
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
         except OSError:
             pass  # already set
+
+    def prepare_thread(self) -> None:
+        """Must run once on every thread that uses this class."""
+        pythoncom.CoInitialize()
 
     # --- Apps, websites and files ---
 

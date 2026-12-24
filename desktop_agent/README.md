@@ -1,6 +1,6 @@
 # Echo Desktop Agent
 
-Controls a Windows laptop through a fixed set of typed tools. It runs directly on Windows and needs no Docker,
+Echo is an assistant that controls a Windows laptop through a fixed set of typed tools. It runs directly on Windows and needs no Docker,
 Postgres, Redis or ChromaDB.
 
 ## Run
@@ -9,12 +9,36 @@ Postgres, Redis or ChromaDB.
 cd desktop_agent
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python main.py            # text mode, type 'help'
-.venv\Scripts\python main.py --dry-run  # shows which tool would run, does nothing
+copy .env.example .env                  # then choose the AI, see below
+.venv\Scripts\python main.py            # talk to Echo
+.venv\Scripts\python main.py --no-ai    # direct commands only, type 'help'
+.venv\Scripts\python main.py --dry-run  # shows which tools would run, does nothing
 .venv\Scripts\python -m pytest          # Windows calls are mocked
 ```
 
-`call <tool> <json>` in text mode calls a tool exactly as an AI would, for example `call set_volume {"level": 30}`.
+With the AI on, start a line with `/` for a direct command, such as `/volume 40`. `/forget` clears the conversation.
+
+`call <tool> <json>` in direct commands calls a tool exactly as an AI would, for example `call set_volume {"level": 30}`.
+
+## Choosing the AI
+
+Set these in `.env`. `.env.example` lists every setting, including the limits.
+
+**Ollama** (`AI_PROVIDER=ollama`, the default) is free and keeps everything on the laptop. Install it from
+https://ollama.com/download, then run `ollama pull qwen2.5:3b` (1.9 GB, fits a 4 GB GPU). To keep models off C:, set the
+Windows environment variable `OLLAMA_MODELS` to a folder such as `D:\OllamaModels` and restart Ollama first.
+
+**OpenAI** (`AI_PROVIDER=openai` plus `OPENAI_API_KEY`) is paid. Your requests and the tool results, such as window
+titles and file names, are sent to OpenAI. Echo asks before sending it the clipboard.
+
+## How Echo stays honest
+
+- `[ok]`, `[failed]`, `[unknown]` and `[dry run]` lines come from the tools, never from the AI.
+- An AI answer that claims something the tools didn't report is rejected. If the second try is no better, Echo gives a
+  factual answer built from the tool results. This check looks for English wording and can miss an unusual phrase, so
+  trust the bracketed lines if the two ever differ.
+- `[no action was taken]` appears when you asked for something and no tool ran.
+- A tool that times out is reported as unknown, because it may still have worked.
 
 ## Adding an app or website
 
@@ -45,6 +69,10 @@ Store apps shown by `ApplicationFrameHost.exe` also need `store_window_title`. S
 | `agent/safety.py` | Rules for typing, web addresses and files |
 | `agent/apps.py` | Loads the allowlist |
 | `agent/windows.py` | Every call into Windows |
-| `agent/text_mode.py` | Turns typed commands into tool calls |
+| `agent/text_mode.py` | The prompt, and direct commands |
+| `agent/brain.py` | Echo: personality, tool-calling loop, limits and conversation memory |
+| `agent/honesty.py` | Checks the AI's answer against the tool results |
+| `agent/models.py` | Ollama and OpenAI clients |
+| `agent/config.py` | Reads `.env` |
+| `agent/worker.py` | Time limits for tools and models |
 
-To connect an AI, pass `Agent.schemas()` to the model and its tool calls to `Agent.execute(name, arguments)`.

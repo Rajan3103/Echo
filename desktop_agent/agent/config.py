@@ -1,0 +1,50 @@
+"""Settings from desktop_agent/.env. Real environment variables take precedence."""
+import os
+from pathlib import Path
+from typing import Literal, Mapping, Optional
+
+from dotenv import dotenv_values
+from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator, model_validator
+
+from .errors import AgentError
+
+DEFAULT_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+
+class Settings(BaseModel):
+    ai_provider: Literal["ollama", "openai", "none"] = "ollama"
+    ollama_url: str = Field("http://localhost:11434", pattern=r"^https?://")
+    ollama_model: str = "qwen2.5:3b"
+    ollama_context_tokens: int = Field(8192, ge=4096)
+    # Only for models that can think; leave empty for the others
+    ollama_think: Optional[bool] = None
+    openai_api_key: Optional[SecretStr] = None
+    openai_model: str = "gpt-6-luna"
+    max_steps: int = Field(8, ge=1, le=30)
+    model_timeout_seconds: float = Field(120, gt=0)
+    request_timeout_seconds: float = Field(240, gt=0)
+    tool_timeout_seconds: float = Field(30, gt=0)
+    history_turns: int = Field(8, ge=0, le=50)
+
+    @field_validator("ai_provider", mode="before")
+    @classmethod
+    def _lowercase(cls, value):
+        return value.lower() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _openai_needs_a_key(self):
+        if self.ai_provider == "openai" and self.openai_api_key is None:
+            raise ValueError("AI_PROVIDER=openai needs OPENAI_API_KEY")
+        return self
+
+    @classmethod
+    def load(cls, path: Path = DEFAULT_PATH, environ: Mapping[str, str] = os.environ) -> "Settings":
+        values = {**dotenv_values(path), **environ}
+        fields = {name: value.strip() for name in cls.model_fields
+                  if (value := values.get(name.upper())) and value.strip()}
+        try:
+            return cls(**fields)
+        except ValidationError as e:
+            # Built by hand: the default text would print the API key
+            problems = "; ".join(f"{'.'.join(map(str, p['loc'])).upper()} {p['msg']}".strip() for p in e.errors())
+            raise AgentError(f"Invalid settings: {problems}") from None

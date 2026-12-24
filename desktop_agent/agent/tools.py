@@ -31,7 +31,7 @@ class AppArgs(Args):
     app: str = Field(min_length=1, max_length=60, description="Friendly app name from list_apps, e.g. 'Chrome'")
 
 
-@tool("list_apps")
+@tool("list_apps", read_only=True)
 def list_apps(args: Args, ctx: Context) -> ToolResult:
     """List the apps that may be opened and closed, and whether each is installed."""
     apps = {app.name: ctx.os.is_installed(app.exe, app.aumid) for app in ctx.apps.apps}
@@ -106,7 +106,7 @@ class LevelArgs(Args):
         return self.level if self.level is not None else max(0, min(100, current + self.change))
 
 
-@tool("get_volume")
+@tool("get_volume", read_only=True)
 def get_volume(args: Args, ctx: Context) -> ToolResult:
     """Get the speaker volume."""
     level, muted = ctx.os.get_volume()
@@ -132,7 +132,7 @@ def set_mute(args: MuteArgs, ctx: Context) -> ToolResult:
     return ok("Muted." if args.muted else "Unmuted.")
 
 
-@tool("get_brightness")
+@tool("get_brightness", read_only=True)
 def get_brightness(args: Args, ctx: Context) -> ToolResult:
     """Get the screen brightness."""
     level = ctx.os.get_brightness()
@@ -183,7 +183,7 @@ def _find_window(name: str, ctx: Context):
     raise AgentError(f"No open window matches '{name}'.")
 
 
-@tool("list_windows")
+@tool("list_windows", read_only=True)
 def list_windows(args: Args, ctx: Context) -> ToolResult:
     """List the open windows, front to back."""
     windows = ctx.os.list_windows()
@@ -228,6 +228,8 @@ def type_text(args: TypeArgs, ctx: Context) -> ToolResult:
         check_can_type_into(target.process, target.class_name)
 
     def still_focused() -> bool:
+        if ctx.cancelled.is_set():
+            return False
         current = ctx.os.foreground_window()
         return current is not None and current.handle == target.handle
 
@@ -237,7 +239,7 @@ def type_text(args: TypeArgs, ctx: Context) -> ToolResult:
     return ok(f"Typed {typed} characters into '{target.title}'.")
 
 
-@tool("read_clipboard")
+@tool("read_clipboard", read_only=True)
 def read_clipboard(args: Args, ctx: Context) -> ToolResult:
     """Read the text on the clipboard."""
     text = ctx.os.read_clipboard()
@@ -281,7 +283,7 @@ def _find_files(name: str, limit: int, ctx: Context) -> tuple[list[Path], bool]:
     return list(found), False
 
 
-@tool("find_files", FindArgs)
+@tool("find_files", FindArgs, read_only=True)
 def find_files(args: FindArgs, ctx: Context) -> ToolResult:
     """Find files by name in Desktop, Documents, Downloads, Pictures, Music and Videos."""
     if not args.name.split():
@@ -320,7 +322,7 @@ def open_file(args: OpenFileArgs, ctx: Context) -> ToolResult:
 
 # --- System ---
 
-@tool("battery_status")
+@tool("battery_status", read_only=True)
 def battery_status(args: Args, ctx: Context) -> ToolResult:
     """Get the battery level and whether it is charging."""
     battery = ctx.os.battery()
@@ -332,7 +334,7 @@ def battery_status(args: Args, ctx: Context) -> ToolResult:
     return ok(message, **battery)
 
 
-@tool("system_info")
+@tool("system_info", read_only=True)
 def system_info(args: Args, ctx: Context) -> ToolResult:
     """Get Windows version, CPU, memory, disk and uptime."""
     info = ctx.os.system_info()

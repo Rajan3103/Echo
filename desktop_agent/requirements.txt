@@ -5,3 +5,5 @@ pycaw>=20251023
 screen-brightness-control>=0.24
 pyperclip>=1.9
 Pillow>=10
+httpx>=0.27
+python-dotenv>=1.0

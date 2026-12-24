@@ -1,9 +1,10 @@
-"""Turns typed commands into the same tool calls an AI would make, and runs the prompt."""
+"""The prompt. Requests go to the AI; direct commands become the same tool calls without it."""
 import json
 import re
 from typing import Any, Optional
 
 from .apps import AppCatalog
+from .brain import Action, Answer, Brain
 from .errors import AgentError
 from .registry import Agent, Args, Tool
 from .safety import OPENABLE_EXTENSIONS
@@ -22,6 +23,12 @@ HELP = """Commands:
   call <tool> <json>          call a tool exactly as an AI would
   help | exit
 'type ... into' uses the last 'into'. Without it, the active window is this terminal, which is blocked."""
+
+AI_HELP = """Just say what you want, for example: open chrome and turn the volume down a bit
+  /volume 40   a direct command, without the AI (/help lists them)
+  /tools       list every tool with its arguments
+  /forget      forget the conversation so far
+  exit         leave (Ctrl+C stops a request)"""
 
 SIMPLE: dict[str, tuple[str, dict[str, Any]]] = {
     "apps": ("list_apps", {}), "list apps": ("list_apps", {}),
@@ -117,28 +124,66 @@ def ask_human(tool: Tool, args: Args) -> bool:
         return False
 
 
-def run(agent: Agent) -> None:
-    print("Desktop agent, text mode. Type 'help' for commands, 'exit' to leave.")
+def _run_command(agent: Agent, line: str, brain: Optional[Brain] = None) -> None:
+    """Runs one direct command, without the AI."""
+    command = line.lower()
+    if command == "help":
+        print(HELP)
+        return
+    if command == "tools":
+        print(describe_tools(agent))
+        return
+    try:
+        name, arguments = parse(line, agent.context.apps)
+    except AgentError as e:
+        print(f"Error: {e}")
+        return
+    result = agent.execute(name, arguments)
+    if brain:
+        brain.remember_command(line, name, arguments, result)
+    print(result.message if result.ok else f"Error: {result.message}")
+
+
+_LABELS = {"success": "ok", "failed": "failed", "unknown": "unknown", "dry_run": "dry run"}
+
+
+def format_answer(answer: Answer) -> str:
+    """The tools' own account of what happened, followed by Echo's words."""
+    def line(action: Action) -> str:
+        return f"  [{_LABELS[action.status]}] {action.result.message.removeprefix('[dry run] ')}"
+    # Successful lookups are left out: they changed nothing and can be long
+    lines = [line(a) for a in answer.actions if not (a.read_only and a.status == "success")]
+    if answer.nothing_ran:
+        lines.append("  [no action was taken]")
+    return "\n".join([*lines, f"Echo: {answer.text}"])
+
+
+def run(agent: Agent, brain: Optional[Brain] = None) -> None:
+    if brain:
+        print("Echo, at your service. Type 'help' for tips, 'exit' to leave.")
+    else:
+        print("Desktop agent, text mode without AI. Type 'help' for commands, 'exit' to leave.")
     while True:
         try:
             line = input("> ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return
-        command = line.lower()
         if not line:
             continue
-        if command in ("exit", "quit"):
+        if line.lower() in ("exit", "quit", "/exit", "/quit"):
             return
-        if command == "help":
-            print(HELP)
-            continue
-        if command == "tools":
-            print(describe_tools(agent))
-            continue
         try:
-            result = agent.execute(*parse(line, agent.context.apps))
-        except AgentError as e:
-            print(f"Error: {e}")
-            continue
-        print(result.message if result.ok else f"Error: {result.message}")
+            if brain is None:
+                _run_command(agent, line)
+            elif line.lower() == "help":
+                print(AI_HELP)
+            elif line.lower() == "/forget":
+                brain.reset()
+                print("Forgotten.")
+            elif line.startswith("/"):
+                _run_command(agent, line[1:].strip(), brain)
+            else:
+                print(format_answer(brain.ask(line)))
+        except KeyboardInterrupt:
+            print("\nStopped.")

@@ -71,7 +71,8 @@ def test_open_app_uses_the_allowlisted_target(agent, fake_os, name):
 def test_apps_outside_the_allowlist_are_refused(agent, fake_os, tool, name):
     result = agent.execute(tool, {"app": name})
     assert not result.ok and "allowlist" in result.message
-    assert fake_os.mock_calls == []
+    fake_os.launch.assert_not_called()
+    fake_os.request_close.assert_not_called()
 
 
 def test_open_app_not_installed(agent, fake_os):
