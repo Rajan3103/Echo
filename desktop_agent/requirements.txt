@@ -1,0 +1,7 @@
+pydantic>=2.5
+psutil>=5.9.8
+pywin32>=306
+pycaw>=20251023
+screen-brightness-control>=0.24
+pyperclip>=1.9
+Pillow>=10

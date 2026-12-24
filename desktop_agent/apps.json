@@ -1,0 +1,38 @@
+{
+  "apps": [
+    {"name": "Chrome", "aliases": ["google chrome"], "exe": "chrome.exe", "processes": ["chrome.exe"]},
+    {"name": "Edge", "aliases": ["microsoft edge"], "exe": "msedge.exe", "processes": ["msedge.exe"]},
+    {"name": "Brave", "aliases": ["brave browser"], "exe": "brave.exe", "processes": ["brave.exe"]},
+    {"name": "Opera", "exe": "opera.exe", "processes": ["opera.exe"]},
+    {"name": "Word", "aliases": ["microsoft word"], "exe": "winword.exe", "processes": ["winword.exe"]},
+    {"name": "Excel", "aliases": ["microsoft excel"], "exe": "excel.exe", "processes": ["excel.exe"]},
+    {"name": "PowerPoint", "aliases": ["power point"], "exe": "powerpnt.exe", "processes": ["powerpnt.exe"]},
+    {"name": "OneNote", "aliases": ["one note"], "exe": "onenote.exe", "processes": ["onenote.exe"]},
+    {"name": "Outlook", "aliases": ["mail"], "aumid": "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows", "processes": ["olk.exe"]},
+    {"name": "VS Code", "aliases": ["visual studio code", "vscode", "code"], "exe": "code.exe", "processes": ["code.exe"]},
+    {"name": "VLC", "aliases": ["vlc media player"], "exe": "vlc.exe", "processes": ["vlc.exe"]},
+    {"name": "Notepad", "aumid": "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "processes": ["notepad.exe"]},
+    {"name": "Paint", "aliases": ["mspaint"], "aumid": "Microsoft.Paint_8wekyb3d8bbwe!App", "processes": ["mspaint.exe"]},
+    {"name": "Calculator", "aliases": ["calc"], "aumid": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "processes": ["calculatorapp.exe"], "store_window_title": "Calculator"},
+    {"name": "Settings", "aliases": ["windows settings"], "aumid": "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", "processes": ["systemsettings.exe"], "store_window_title": "Settings"},
+    {"name": "Camera", "aumid": "Microsoft.WindowsCamera_8wekyb3d8bbwe!App", "processes": ["windowscamera.exe"], "store_window_title": "Camera"},
+    {"name": "Clock", "aliases": ["alarms", "timer"], "aumid": "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App", "processes": ["time.exe"], "store_window_title": "Clock"},
+    {"name": "Media Player", "aliases": ["music player"], "aumid": "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "processes": ["microsoft.media.player.exe"], "store_window_title": "Media Player"},
+    {"name": "Snipping Tool", "aliases": ["snip"], "aumid": "Microsoft.ScreenSketch_8wekyb3d8bbwe!App", "processes": ["snippingtool.exe"]},
+    {"name": "File Explorer", "aliases": ["explorer", "files"], "aumid": "Microsoft.Windows.Explorer", "processes": ["explorer.exe"], "window_class": "CabinetWClass"},
+    {"name": "Discord", "aumid": "com.squirrel.Discord.Discord", "processes": ["discord.exe"]},
+    {"name": "Zoom", "aliases": ["zoom workplace"], "aumid": "zoom.us.Zoom Video Meetings", "processes": ["zoom.exe"]}
+  ],
+  "websites": {
+    "youtube": "https://www.youtube.com",
+    "gmail": "https://mail.google.com",
+    "google": "https://www.google.com",
+    "github": "https://github.com",
+    "whatsapp": "https://web.whatsapp.com",
+    "chatgpt": "https://chatgpt.com",
+    "claude": "https://claude.ai",
+    "linkedin": "https://www.linkedin.com",
+    "reddit": "https://www.reddit.com",
+    "wikipedia": "https://www.wikipedia.org"
+  }
+}

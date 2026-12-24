@@ -1,0 +1,144 @@
+"""Turns typed commands into the same tool calls an AI would make, and runs the prompt."""
+import json
+import re
+from typing import Any, Optional
+
+from .apps import AppCatalog
+from .errors import AgentError
+from .registry import Agent, Args, Tool
+from .safety import OPENABLE_EXTENSIONS
+
+HELP = """Commands:
+  open chrome | close chrome | apps
+  open youtube | open github.com | search cats | search youtube for lo-fi
+  volume | volume 40 | volume up 5 | volume down | mute | unmute
+  brightness | brightness 70 | brightness up | brightness down 20
+  play | pause | next | previous | stop
+  screenshot | windows | switch to notepad
+  type hello into notepad | clipboard | copy some text
+  find budget report | open budget.xlsx | open file <name or path>
+  battery | system info | lock | sleep | shutdown | shutdown in 10 minutes | cancel shutdown
+  tools                       list every tool with its arguments
+  call <tool> <json>          call a tool exactly as an AI would
+  help | exit
+'type ... into' uses the last 'into'. Without it, the active window is this terminal, which is blocked."""
+
+SIMPLE: dict[str, tuple[str, dict[str, Any]]] = {
+    "apps": ("list_apps", {}), "list apps": ("list_apps", {}),
+    "windows": ("list_windows", {}), "list windows": ("list_windows", {}),
+    "volume": ("get_volume", {}), "mute": ("set_mute", {"muted": True}), "unmute": ("set_mute", {"muted": False}),
+    "brightness": ("get_brightness", {}),
+    "play": ("media_key", {"action": "play_pause"}), "pause": ("media_key", {"action": "play_pause"}),
+    "next": ("media_key", {"action": "next"}), "previous": ("media_key", {"action": "previous"}),
+    "stop": ("media_key", {"action": "stop"}),
+    "screenshot": ("take_screenshot", {}), "take screenshot": ("take_screenshot", {}),
+    "take a screenshot": ("take_screenshot", {}),
+    "clipboard": ("read_clipboard", {}), "paste": ("read_clipboard", {}),
+    "battery": ("battery_status", {}), "system info": ("system_info", {}), "system": ("system_info", {}),
+    "lock": ("lock_screen", {}), "sleep": ("sleep_computer", {}),
+    "shutdown": ("shutdown_computer", {}), "shut down": ("shutdown_computer", {}),
+    "cancel shutdown": ("cancel_shutdown", {}),
+}
+SECONDS = {"second": 1, "minute": 60, "hour": 3600}
+
+
+def parse(line: str, apps: AppCatalog) -> tuple[str, dict[str, Any]]:
+    line = line.strip()
+    simple = " ".join(line.lower().split())
+    if simple in SIMPLE:
+        name, arguments = SIMPLE[simple]
+        return name, dict(arguments)
+
+    def match(pattern: str) -> Optional[re.Match]:
+        return re.fullmatch(pattern, line, re.IGNORECASE | re.DOTALL)
+
+    if m := match(r"call\s+(\w+)\s*(.*)"):
+        try:
+            arguments = json.loads(m[2] or "{}")
+        except json.JSONDecodeError as e:
+            raise AgentError(f"The arguments aren't valid JSON: {e}") from None
+        if not isinstance(arguments, dict):
+            raise AgentError("The arguments must be a JSON object.")
+        return m[1], arguments
+    if m := match(r"(volume|brightness)\s+(?:to\s+)?(\d+)\s*%?"):
+        return f"set_{m[1].lower()}", {"level": int(m[2])}
+    if m := match(r"(volume|brightness)\s+(up|down)(?:\s+(?:by\s+)?(\d+)\s*%?)?"):
+        step = int(m[3] or 10)
+        return f"set_{m[1].lower()}", {"change": step if m[2].lower() == "up" else -step}
+    if m := match(r"shut\s*down\s+in\s+(\d+)\s*(second|minute|hour)s?"):
+        return "shutdown_computer", {"delay_seconds": int(m[1]) * SECONDS[m[2].lower()]}
+    if m := match(r"search\s+(?:(google|bing|duckduckgo|youtube)\s+)?(?:for\s+)?(.+)"):
+        return "web_search", {"query": m[2], "engine": (m[1] or "google").lower()}
+    if m := match(r"google\s+(.+)"):
+        return "web_search", {"query": m[1]}
+    if m := match(r"(?:switch\s+to|switch|focus)\s+(.+)"):
+        return "switch_window", {"window": m[1]}
+    if m := match(r"type\s+(.+)\s+into\s+(.+)"):
+        return "type_text", {"text": m[1], "window": m[2]}
+    if m := match(r"type\s+(.+)"):
+        return "type_text", {"text": m[1]}
+    if m := match(r"copy\s+(.+)"):
+        return "write_clipboard", {"text": m[1]}
+    if m := match(r"find\s+(?:files?\s+)?(.+)"):
+        return "find_files", {"name": m[1]}
+    if m := match(r"(?:close|quit)\s+(.+)"):
+        return "close_app", {"app": m[1]}
+    if m := match(r"open\s+file\s+(.+)"):
+        return "open_file", {"file": m[1]}
+    if m := match(r"(?:open|launch|start)\s+(.+)"):
+        target = m[1]
+        if apps.find(target):
+            return "open_app", {"app": target}
+        if apps.website(target) or re.match(r"https?://", target, re.IGNORECASE):
+            return "open_website", {"site": target}
+        if re.search(r"[\\]", target) or target.lower().strip('"').endswith(tuple(OPENABLE_EXTENSIONS)):
+            return "open_file", {"file": target}
+        if re.fullmatch(r"[\w-]+(\.[\w-]+)+(:\d+)?(/\S*)?", target):
+            return "open_website", {"site": target}
+        return "open_app", {"app": target}
+    raise AgentError("I don't understand that. Type 'help' for the commands.")
+
+
+def describe_tools(agent: Agent) -> str:
+    lines = []
+    for tool in agent.tools.values():
+        arguments = ", ".join(tool.args.model_fields) or "no arguments"
+        lines.append(f"{tool.name} ({arguments}): {tool.description}")
+    return "\n".join(lines)
+
+
+def ask_human(tool: Tool, args: Args) -> bool:
+    values = args.model_dump(mode="json")
+    details = f" {values}" if values else ""
+    try:
+        return input(f"Really run {tool.name}{details}? [y/N] ").strip().lower() in ("y", "yes")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+
+
+def run(agent: Agent) -> None:
+    print("Desktop agent, text mode. Type 'help' for commands, 'exit' to leave.")
+    while True:
+        try:
+            line = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        command = line.lower()
+        if not line:
+            continue
+        if command in ("exit", "quit"):
+            return
+        if command == "help":
+            print(HELP)
+            continue
+        if command == "tools":
+            print(describe_tools(agent))
+            continue
+        try:
+            result = agent.execute(*parse(line, agent.context.apps))
+        except AgentError as e:
+            print(f"Error: {e}")
+            continue
+        print(result.message if result.ok else f"Error: {result.message}")

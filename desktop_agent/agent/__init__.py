@@ -1,0 +1,1 @@
+"""Standalone Windows desktop agent."""
