@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,7 +73,11 @@ async def login(
     refresh_token_str = create_refresh_token(user.id)
 
     # Store refresh token
-    db_session = Session(user_id=user.id, refresh_token=refresh_token_str)
+    db_session = Session(
+        user_id=user.id,
+        refresh_token=refresh_token_str,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    )
     db.add(db_session)
     await db.commit()
 

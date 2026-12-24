@@ -10,6 +10,8 @@ from app.api import auth, users, tools, memory, voice, planner, coding, research
 api_router = APIRouter()
 
 api_router.include_router(auth_router, prefix="/auth", tags=["auth"])
+api_router.include_router(users.router, prefix="/users", tags=["users"])
+api_router.include_router(tools.router, prefix="/tools", tags=["tools"])
 api_router.include_router(chat_router, prefix="/chat", tags=["chat"])
 api_router.include_router(memory_router, prefix="/memory", tags=["memory"])
 api_router.include_router(voice_router, prefix="/voice", tags=["voice"])

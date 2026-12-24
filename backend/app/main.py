@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.logging import setup_logging
-from app.core.rate_limit import init_rate_limiting
+from app.core.rate_limit import init_rate_limiting, close_rate_limiting
 from app.api.router import api_router
 
 # Initialize logging
@@ -14,7 +14,8 @@ async def lifespan(app: FastAPI):
     # Startup
     await init_rate_limiting()
     yield
-    # Shutdown logic if any
+    # Shutdown
+    await close_rate_limiting()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 
-from app.api.deps import get_db
+from app.core.deps import get_db
 from app.services.orchestrator.master import MasterAgent
 
 router = APIRouter()

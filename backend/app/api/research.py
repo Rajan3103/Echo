@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 from typing import Dict, Any
 
-from app.api.deps import get_db
+from app.core.deps import get_db
 from app.services.research.agent import ResearchAgent
 from app.models.planner import Plan
 from app.models.research import ResearchReport

@@ -1,13 +1,15 @@
+import json
 import os
 import shutil
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 from app.api.auth_deps import get_current_active_user
-from app.db.session import async_session_maker
 from app.core.deps import get_db
+from app.core.logging import logger
 from app.models.user import User
 from app.models.chat import Conversation, Message, Folder, Attachment
 from app.schemas.chat import ConversationCreate, ConversationResponse, MessageCreate, MessageResponse, ChatStreamRequest
@@ -26,6 +28,7 @@ async def get_conversations(
     result = await db.execute(
         select(Conversation)
         .where(Conversation.user_id == current_user.id)
+        .options(selectinload(Conversation.messages))
         .order_by(Conversation.updated_at.desc())
     )
     return result.scalars().all()
@@ -43,6 +46,7 @@ async def create_conversation(
     db.add(db_conv)
     await db.commit()
     await db.refresh(db_conv)
+    await db.refresh(db_conv, ["messages"])
     return db_conv
 
 @router.get("/conversations/{conv_id}/messages", response_model=List[MessageResponse])
@@ -56,7 +60,7 @@ async def get_messages(
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Conversation not found")
         
-    messages = await db.execute(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at.asc()))
+    messages = await db.execute(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at.asc(), Message.id.asc()))
     return messages.scalars().all()
 
 @router.post("/stream")
@@ -83,26 +87,28 @@ async def chat_stream(
     msgs_result = await db.execute(
         select(Message)
         .where(Message.conversation_id == conv.id)
-        .order_by(Message.created_at.asc())
-        .limit(20) # Limit history
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(20) # Latest messages only
     )
-    history = msgs_result.scalars().all()
+    history = list(reversed(msgs_result.scalars().all())) # Oldest first for the LLM
     message_dicts = []
     
     # RAG Pipeline: Fetch relevant memories
     from app.services.memory_service import search_memories
+    memories = []
     try:
         memories = await search_memories(current_user.id, request.message, limit=3)
-        if memories:
-            memory_context = "\n".join([f"- {m['content']} (Type: {m['type']})" for m in memories])
-            system_prompt = conv.system_prompt or "You are Echo, a helpful AI operating system."
-            system_prompt += f"\n\nContextual Memories Retrieved for this turn:\n{memory_context}"
-            message_dicts.append({"role": "system", "content": system_prompt})
     except Exception as e:
-        print(f"Memory Retrieval Failed: {e}")
-        if conv.system_prompt:
-             message_dicts.append({"role": "system", "content": conv.system_prompt})
-             
+        logger.warning(f"Memory retrieval failed: {e}")
+
+    system_prompt = conv.system_prompt
+    if memories:
+        memory_context = "\n".join([f"- {m['content']} (Type: {m['type']})" for m in memories])
+        system_prompt = system_prompt or "You are Echo, a helpful AI operating system."
+        system_prompt += f"\n\nContextual Memories Retrieved for this turn:\n{memory_context}"
+    if system_prompt:
+        message_dicts.append({"role": "system", "content": system_prompt})
+
     for m in history:
         message_dicts.append({"role": m.role, "content": m.content})
 
@@ -110,14 +116,15 @@ async def chat_stream(
     async def sse_generator():
         full_response = ""
         async for chunk in generate_chat_stream(request.provider, request.model, message_dicts, db, current_user.id):
+            data = chunk.removeprefix("data: ").strip()
+            if data == "[DONE]":
+                # Save before signalling completion so the client can reload the conversation right away
+                if full_response:
+                    db.add(Message(conversation_id=conv.id, role="assistant", content=full_response))
+                    await db.commit()
+            else:
+                full_response += json.loads(data).get("content") or ""
             yield chunk
-            # Extract content from chunk if it's not an error or [DONE]
-            # This is a bit hacky to parse json from SSE in the generator for saving DB, 
-            # ideally the generator returns raw text and we format SSE here.
-            # For brevity, assuming the client handles SSE and we save asynchronously after stream.
-            
-    # For production: Save the assistant's complete message to the DB after the stream finishes.
-    # Background tasks are better suited for this, but omitting for simplicity in streaming response.
 
     return StreamingResponse(sse_generator(), media_type="text/event-stream")
 

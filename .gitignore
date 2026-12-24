@@ -9,6 +9,4 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
-alembic/versions/*.py
-!alembic/versions/.keep
 uploads/

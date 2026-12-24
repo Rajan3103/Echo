@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 from typing import Dict, Any, List
 
-from app.api.deps import get_db
+from app.core.deps import get_db
 from app.services.github.agent import GitHubAgent
 
 router = APIRouter()

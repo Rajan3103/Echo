@@ -1,13 +1,17 @@
+import asyncio
+from functools import lru_cache
 from typing import List, Dict, Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
-from sentence_transformers import SentenceTransformer
 from app.core.chroma import ChromaDBClient
 from app.models.memory import Memory
 
-# We load the embedding model once. This uses CPU and downloads to ~/.cache/huggingface if not present.
+# We load the embedding model once, on first use. This uses CPU and downloads to ~/.cache/huggingface if not present.
 # For production, consider OpenAI embeddings or running a dedicated inference container.
-embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
+@lru_cache(maxsize=1)
+def get_embedding_model():
+    from sentence_transformers import SentenceTransformer
+    return SentenceTransformer('all-MiniLM-L6-v2')
 
 def get_collection(user_id: int):
     client = ChromaDBClient.get_client()
@@ -26,7 +30,7 @@ async def add_memory(db: AsyncSession, user_id: int, content: str, memory_type: 
     await db.refresh(db_memory)
 
     # 2. Generate Embedding
-    vector = embedding_model.encode(content).tolist()
+    vector = get_embedding_model().encode(content).tolist()
 
     # 3. Save to ChromaDB
     collection = get_collection(user_id)
@@ -40,13 +44,16 @@ async def add_memory(db: AsyncSession, user_id: int, content: str, memory_type: 
     return db_memory
 
 async def search_memories(user_id: int, query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    # Chroma and the embedding model are synchronous, so keep them off the event loop
+    return await asyncio.to_thread(_search_memories, user_id, query, limit)
+
+def _search_memories(user_id: int, query: str, limit: int) -> List[Dict[str, Any]]:
     collection = get_collection(user_id)
-    query_vector = embedding_model.encode(query).tolist()
-    
     # Check if collection is empty
     if collection.count() == 0:
         return []
         
+    query_vector = get_embedding_model().encode(query).tolist()
     results = collection.query(
         query_embeddings=[query_vector],
         n_results=limit

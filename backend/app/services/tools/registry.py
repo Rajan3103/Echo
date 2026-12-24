@@ -1,9 +1,12 @@
 import importlib
 import inspect
+import logging
 import pkgutil
 import os
 from typing import Dict, Type
 from .base import BaseTool
+
+logger = logging.getLogger(__name__)
 
 class ToolRegistry:
     _instance = None
@@ -28,7 +31,12 @@ class ToolRegistry:
             return
 
         for _, module_name, _ in pkgutil.iter_modules([plugins_dir]):
-            module = importlib.import_module(f"app.services.tools.plugins.{module_name}")
+            try:
+                module = importlib.import_module(f"app.services.tools.plugins.{module_name}")
+            except Exception as e:
+                # e.g. desktop tools on a machine without a display
+                logger.warning(f"Skipping tool plugin {module_name}: {e!r}")
+                continue
             for name, obj in inspect.getmembers(module):
                 if inspect.isclass(obj) and issubclass(obj, BaseTool) and obj != BaseTool:
                     self.register_tool(obj)

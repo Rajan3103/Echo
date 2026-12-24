@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from typing import Dict, Any, List
 from datetime import datetime
 
-from app.api.deps import get_db
+from app.core.deps import get_db
 from app.models.plugin import PluginManifest, PluginRegistryEntry
 from app.plugins.loader.manager import PluginManager
 
