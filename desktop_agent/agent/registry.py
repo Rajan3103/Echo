@@ -1,13 +1,15 @@
-"""Validated tool calls. This is the only door between a caller (you or an AI) and the tools."""
+"""Validated tool calls. Agent.execute is the only door between a caller (you or an AI) and the tools."""
 import threading
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from .action_log import ActionLog
 from .apps import AppCatalog
 from .errors import AgentError
-from .worker import Worker
+from .gate import CONFIRM_SECONDS, Ask, GuardedOS, Risk, request_approval, visible
+from .worker import Aborted, Worker
 
 
 class Args(BaseModel):
@@ -21,6 +23,8 @@ class ToolResult(BaseModel):
     dry_run: bool = False
     # The tool was cut off, so it may or may not have taken effect
     unknown: bool = False
+    # You didn't confirm it
+    declined: bool = False
 
     @property
     def succeeded(self) -> bool:
@@ -30,10 +34,19 @@ class ToolResult(BaseModel):
 
 @dataclass
 class Context:
-    os: Any  # WindowsOS, or a fake in tests
+    os: Any  # WindowsOS, or a fake in tests. Tools get it wrapped in a GuardedOS.
     apps: AppCatalog
-    # Set when a tool times out, so that long-running ones can stop
-    cancelled: threading.Event = field(default_factory=threading.Event)
+    # True once a tool must stop: it timed out, or the emergency stop was pressed
+    halted: Callable[[], bool] = lambda: False
+    # What the plan picked, so that the tool acts on exactly what was confirmed
+    target: Any = None
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The exact action, in words for the confirmation."""
+    description: str
+    target: Any = None
 
 
 @dataclass(frozen=True)
@@ -42,18 +55,31 @@ class Tool:
     description: str
     args: type[Args]
     run: Callable[[Any, Context], ToolResult]
-    needs_confirmation: bool = False
+    risk: Risk
     read_only: bool = False
+    # Works out the exact action before asking. It must not change anything.
+    plan: Optional[Callable[[Any, Context], Plan]] = None
+    # Set if the result holds text that others may have written, e.g. "clipboard"
+    untrusted: Optional[str] = None
+    # Could carry private text to a website
+    sends_data: bool = False
+    # Never written to the action log
+    secret_args: frozenset[str] = frozenset()
+    secret_output: bool = False
 
 
 TOOLS: dict[str, Tool] = {}
 
 
-def tool(name: str, args: type[Args] = Args, needs_confirmation: bool = False, read_only: bool = False):
+def tool(name: str, args: type[Args] = Args, *, risk: Risk, **options: Any):
+    """Registers a tool. The risk has no default, so nobody can forget it."""
+    if not isinstance(risk, Risk):
+        raise TypeError(f"{name}: risk must be a Risk")
+
     def register(function):
         if name in TOOLS:
             raise ValueError(f"Duplicate tool {name}")
-        TOOLS[name] = Tool(name, " ".join(function.__doc__.split()), args, function, needs_confirmation, read_only)
+        TOOLS[name] = Tool(name, " ".join(function.__doc__.split()), args, function, risk, **options)
         return function
     return register
 
@@ -70,26 +96,59 @@ def _simplify(schema: Any) -> Any:
     return {key: _simplify(value) for key, value in schema.items() if not (key == "title" and isinstance(value, str))}
 
 
-def _refuse(_tool: Tool, _args: Args) -> bool:
-    return False
-
-
 @dataclass
 class Agent:
     context: Context
-    # Must ask a human. By default tools that need confirmation are refused.
-    confirm: Callable[[Tool, Args], bool] = _refuse
+    # Puts the question to a person. Without it, everything risky is refused.
+    ask: Optional[Ask] = None
     dry_run: bool = False
     tool_timeout: float = 30
-    # Tools that need confirmation on top of those that always do
-    also_confirm: frozenset[str] = frozenset()
+    # Low-risk tools that need confirmation anyway, with the reason
+    also_confirm: Mapping[str, str] = field(default_factory=dict)
+    log: Optional[ActionLog] = None
     tools: dict[str, Tool] = field(default_factory=lambda: dict(TOOLS))
 
     def __post_init__(self):
         self._worker = Worker(setup=self.context.os.prepare_thread)
+        self.stop = threading.Event()  # set by the emergency stop until resume()
+        self._may_have_shut_down = False
 
-    def execute(self, name: str, arguments: Optional[dict[str, Any]] = None) -> ToolResult:
+    # --- Emergency stop ---
+
+    def emergency_stop(self) -> None:
+        """Stops what is running and refuses everything until resume(). Safe to call from any thread."""
+        self.stop.set()
+        if self._may_have_shut_down:
+            try:
+                self.context.os.cancel_shutdown()
+            except AgentError:
+                pass  # there was none
+            self._may_have_shut_down = False
+
+    def resume(self) -> None:
+        self.stop.clear()
+
+    # --- Tool calls ---
+
+    def execute(self, name: str, arguments: Optional[dict[str, Any]] = None, *, source: str = "you",
+                after_reading: Optional[str] = None) -> ToolResult:
+        """Validates, confirms if risky, runs and logs one tool call.
+
+        after_reading names untrusted text the caller has seen. Sending data out then needs confirmation.
+        """
         tool = self.tools.get(name)
+        note = {"decision": "refused"}  # how the gate decided, for the log
+        try:
+            result = self._execute(tool, name, arguments, after_reading, note)
+        except BaseException as e:
+            result = ToolResult(ok=False, unknown=True, message=f"Interrupted ({type(e).__name__}).")
+            raise
+        finally:
+            self._write_log(tool, name, arguments, source, note["decision"], result)
+        return result
+
+    def _execute(self, tool: Optional[Tool], name: str, arguments: Any, after_reading: Optional[str],
+                 note: dict[str, str]) -> ToolResult:
         if tool is None:
             return ToolResult(ok=False, message=f"There is no tool called '{name}'.")
         try:
@@ -98,25 +157,88 @@ class Agent:
             problems = "; ".join(
                 f"{'.'.join(map(str, error['loc'])) or 'arguments'}: {error['msg']}" for error in e.errors())
             return ToolResult(ok=False, message=f"Invalid arguments for {name}: {problems}")
+
+        reasons = [] if tool.risk is Risk.LOW else [f"risk: {tool.risk.value}"]
+        if name in self.also_confirm:
+            reasons.append(self.also_confirm[name])
+        if after_reading and tool.sends_data:
+            reasons.append(f"Echo has read text from {after_reading}, which could be sent along")
+
         if self.dry_run:
-            return ToolResult(ok=True, dry_run=True, message=f"[dry run] {name} {args.model_dump(mode='json')}")
-        if (tool.needs_confirmation or name in self.also_confirm) and not self.confirm(tool, args):
-            return ToolResult(ok=False, message=f"{name} was not confirmed, so nothing happened.")
-        # The time limit starts after the confirmation, which may take as long as it likes
-        context = replace(self.context, cancelled=threading.Event())
+            note["decision"] = "dry run"
+            asks = " (would ask you to confirm first)" if reasons else ""
+            return ToolResult(ok=True, dry_run=True, message=f"[dry run] {name} {args.model_dump(mode='json')}{asks}")
+        if self.stop.is_set():
+            note["decision"] = "stopped"
+            return ToolResult(ok=False, message=f"The emergency stop is active, so {name} was not run.")
+
+        plan, approved = None, None
+        if reasons:
+            # Planning runs without any approval, so it can only look
+            plan = self._run(tool, lambda context: self._plan(tool, args, context), None, None)
+            if isinstance(plan, ToolResult):
+                return plan  # it can't work anyway, so don't ask
+            note["decision"] = request_approval(self.ask, f"{plan.description}  ({'; '.join(reasons)})", self.stop)
+            if note["decision"] != "approved":
+                why = {"expired": f"the confirmation expired after {CONFIRM_SECONDS} seconds",
+                       "stopped": "the emergency stop was pressed"}.get(note["decision"], "you didn't clearly say yes")
+                return ToolResult(ok=False, declined=True, message=f"{name} was not run, because {why}.")
+            approved = tool.risk
+        else:
+            note["decision"] = "automatic"
+        if approved is Risk.POWER:
+            self._may_have_shut_down = True
+        return self._run(tool, lambda context: tool.run(args, context), approved, plan and plan.target)
+
+    @staticmethod
+    def _plan(tool: Tool, args: Args, context: Context) -> Plan:
+        if tool.plan:
+            return tool.plan(args, context)
+        values = ", ".join(f"{key} = {visible(str(value))}" for key, value in args.model_dump(mode="json").items())
+        return Plan(f"{tool.name}: {tool.description}" + (f" With {values}" if values else ""))
+
+    def _run(self, tool: Tool, function: Callable[[Context], Any], approved: Optional[Risk], target: Any) -> Any:
+        """Runs one step on the worker thread. Problems come back as a ToolResult."""
+        cancelled = threading.Event()
+
+        def halted() -> bool:
+            return cancelled.is_set() or self.stop.is_set()
+        context = replace(self.context, os=GuardedOS(self.context.os, approved, halted), halted=halted, target=target)
         try:
-            return self._worker.run(lambda: tool.run(args, context), self.tool_timeout)
+            return self._worker.run(lambda: function(context), self.tool_timeout, self.stop)
         except TimeoutError:
-            context.cancelled.set()
             return ToolResult(ok=False, unknown=True, message=(
-                f"{name} didn't finish within {self.tool_timeout:g} seconds, so it may or may not have worked."))
-        except KeyboardInterrupt:
-            context.cancelled.set()
-            raise
+                f"{tool.name} didn't finish within {self.tool_timeout:g} seconds, so it may or may not have worked."))
+        except Aborted:
+            return ToolResult(ok=False, unknown=True, message=(
+                f"{tool.name} was cut off by the emergency stop, so it may or may not have worked."))
         except AgentError as e:
             return ToolResult(ok=False, message=str(e))
         except Exception as e:
-            return ToolResult(ok=False, message=f"{name} failed: {type(e).__name__}: {e}")
+            return ToolResult(ok=False, message=f"{tool.name} failed: {type(e).__name__}: {e}")
+        finally:
+            cancelled.set()  # if the call is still running somewhere, it must not touch Windows again
+
+    def _write_log(self, tool: Optional[Tool], name: str, arguments: Any, source: str, decision: str,
+                   result: ToolResult) -> None:
+        if self.log is None:
+            return
+        known = set(tool.args.model_fields) - tool.secret_args if tool else set()
+        shown, hidden = {}, []
+        for key, value in (arguments.items() if isinstance(arguments, dict) else ()):
+            if key in known:
+                shown[key] = value
+            else:  # secret, or made up by the model
+                shown[str(key)] = f"[hidden, {len(str(value))} characters]"
+                hidden.append(str(value))
+        message = result.message
+        if tool and result.ok and (tool.secret_output or (tool.secret_args and result.dry_run)):
+            message = "[hidden]"
+        hidden += [repr(value)[1:-1] for value in hidden]  # as it appears in error messages
+        status = ("unknown" if result.unknown else "dry run" if result.dry_run else "ok" if result.ok else "not done")
+        self.log.write(secret_values=[value for value in hidden if len(value) > 2], source=source, tool=name,
+                       arguments=shown, risk=tool.risk.value if tool else None, decision=decision, status=status,
+                       message=message)
 
     def schemas(self) -> list[dict[str, Any]]:
         """Tool definitions in the OpenAI function-calling format, like the backend's BaseTool."""

@@ -52,3 +52,10 @@ def catalog():
 @pytest.fixture
 def agent(fake_os, catalog):
     return Agent(Context(fake_os, catalog))
+
+
+@pytest.fixture
+def yes_agent(agent):
+    """An agent whose user confirms everything."""
+    agent.ask = lambda action, seconds, stop: "yes"
+    return agent

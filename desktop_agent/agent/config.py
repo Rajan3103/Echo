@@ -24,6 +24,9 @@ class Settings(BaseModel):
     model_timeout_seconds: float = Field(120, gt=0)
     request_timeout_seconds: float = Field(240, gt=0)
     tool_timeout_seconds: float = Field(30, gt=0)
+    dry_run: bool = False
+    speak_confirmations: bool = False
+    emergency_stop_hotkey: str = "ctrl+alt+x"
     history_turns: int = Field(8, ge=0, le=50)
 
     @field_validator("ai_provider", mode="before")

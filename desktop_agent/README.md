@@ -57,8 +57,38 @@ Store apps shown by `ApplicationFrameHost.exe` also need `store_window_title`. S
   active window changes.
 - Only documents and media inside your personal folders can be opened. Programs, scripts, shortcuts and HTML can't.
 - Only `http` and `https` addresses can be opened.
-- Sleep and shutdown need confirmation, and are refused if nobody can be asked. Shutdown isn't forced, so apps can
-  ask you to save.
+- Shutdown isn't forced, so apps can ask you to save.
+
+## Confirmation
+
+Every tool has a risk level, and every call goes through `Agent.execute`:
+
+- **Low risk** runs immediately.
+- **Everything else** (sleep, shutdown, typing) shows the exact action and waits for `yes` or `y` plus Enter. After 15
+  seconds, or with any other answer, it isn't run. One yes covers one action. Set `SPEAK_CONFIRMATIONS=true` to hear
+  it as well.
+- Deleting files, sending messages and terminal commands have risk levels too, but no tool does these today.
+- Only the console can confirm. A "yes" in the conversation, from the AI, from a pipe or typed ahead doesn't count.
+- As a second barrier, tools reach Windows through a guard that refuses risky functions without a confirmation, even if
+  a tool is labelled wrongly.
+
+Text from the clipboard, file names and window titles is passed to the AI marked as untrusted data. While the AI
+remembers such text, opening a website or searching the web needs confirmation too, because the address could carry
+that text away.
+
+**Emergency stop:** Ctrl+Alt+X works in any app. It stops typing and the AI, cancels a shutdown Echo started, and refuses
+everything until you type `/resume`. Something already finished can't be undone.
+
+**Dry run:** start with `--dry-run`, set `DRY_RUN=true`, or type `/dry run on`.
+
+**Action log:** `logs/actions.jsonl` records every tool call on this laptop only (4 files of 1 MB at most). Typed and
+clipboard text is never written. Passwords, keys, card numbers and web address parameters are hidden by pattern, which
+can miss an unusual one.
+
+## Adding a tool
+
+`@tool(..., risk=Risk.X)` requires a risk level. A new `WindowsOS` method is refused until it is listed in `agent/gate.py`
+as safe or risky.
 
 ## Layout
 
@@ -66,6 +96,10 @@ Store apps shown by `ApplicationFrameHost.exe` also need `store_window_title`. S
 |---|---|
 | `agent/tools.py` | The tools and their argument models |
 | `agent/registry.py` | Validates and runs tool calls, exports schemas for an AI |
+| `agent/gate.py` | Risk levels, confirmation rules and the guard around Windows |
+| `agent/console.py` | The confirmation prompt and speech |
+| `agent/emergency.py` | The emergency-stop hotkey |
+| `agent/action_log.py` | The action log and hiding secrets |
 | `agent/safety.py` | Rules for typing, web addresses and files |
 | `agent/apps.py` | Loads the allowlist |
 | `agent/windows.py` | Every call into Windows |

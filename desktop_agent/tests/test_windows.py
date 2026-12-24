@@ -42,6 +42,19 @@ def test_no_code_path_can_start_a_shell():
                 assert name not in banned_calls, f"{file.name}:{node.lineno} calls {name}"
 
 
+def test_tools_reach_windows_only_through_the_guard():
+    tree = ast.parse((AGENT_DIR / "tools.py").read_text(encoding="utf-8"))
+    imported = {(getattr(n, "module", None) or "") for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    imported |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert imported == {"os", "time", "datetime", "pathlib", "typing", "urllib.parse", "pydantic",
+                        "errors", "gate", "registry", "safety"}
+    os_functions = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
+                    and isinstance(n.value, ast.Name) and n.value.id == "os"}
+    assert os_functions == {"walk"}
+    attributes = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert not attributes & {"unlink", "rmdir", "rename", "replace_with", "write_text", "write_bytes", "_real", "_approved"}
+
+
 def test_launch_uses_the_registered_path(dll, monkeypatch, startfile, tmp_path):
     exe = tmp_path / "chrome.exe"
     exe.touch()

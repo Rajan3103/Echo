@@ -5,6 +5,10 @@ import time
 from typing import Any, Callable, Optional
 
 
+class Aborted(Exception):
+    """The abort event was set while waiting."""
+
+
 class _Job:
     def __init__(self, function: Callable[[], Any]):
         self.function = function
@@ -16,7 +20,7 @@ class _Job:
 class Worker:
     """One background thread, replaced if a call gets stuck.
 
-    Python can't kill a thread, so a call that times out may still finish later. Callers must
+    Python can't kill a thread, so a call that times out or is aborted may still finish later. Callers must
     treat its outcome as unknown.
     """
 
@@ -33,7 +37,7 @@ class Worker:
                 job.error = e
             job.finished.set()
 
-    def run(self, function: Callable[[], Any], timeout: float) -> Any:
+    def run(self, function: Callable[[], Any], timeout: float, abort: Optional[threading.Event] = None) -> Any:
         if self._jobs is None:
             self._jobs = queue.Queue()
             threading.Thread(target=self._loop, args=(self._jobs,), daemon=True).start()
@@ -42,10 +46,12 @@ class Worker:
         deadline = time.monotonic() + timeout
         try:
             # Short waits, because Ctrl+C can't interrupt a long one on Windows
-            while not job.finished.wait(max(0, min(0.1, deadline - time.monotonic()))):
+            while not job.finished.wait(max(0, min(0.05, deadline - time.monotonic()))):
+                if abort is not None and abort.is_set():
+                    raise Aborted
                 if time.monotonic() >= deadline:
                     raise TimeoutError
-        except (TimeoutError, KeyboardInterrupt):
+        except (TimeoutError, Aborted, KeyboardInterrupt):
             self._jobs.put(None)  # the thread ends once the stuck call returns
             self._jobs = None
             raise

@@ -63,6 +63,14 @@ def _run(monkeypatch, agent, *lines):
     text_mode.run(agent)
 
 
+def test_dry_run_and_resume_commands(monkeypatch, capsys, agent, fake_os):
+    agent.stop.set()
+    _run(monkeypatch, agent, "lock", "resume", "dry run on", "lock", "dry run off", "lock")
+    output = capsys.readouterr().out
+    assert "emergency stop is active" in output and "[dry run] lock_screen" in output
+    fake_os.lock.assert_called_once()
+
+
 def test_loop(monkeypatch, capsys, agent, fake_os):
     _run(monkeypatch, agent, "", "help", "tools", "volume 40", "gibberish", "open cmd", "exit", "lock")
     output = capsys.readouterr().out
@@ -74,6 +82,6 @@ def test_loop(monkeypatch, capsys, agent, fake_os):
 
 @pytest.mark.parametrize("answer, calls", [("y", 1), ("n", 0), ("", 0)])
 def test_shutdown_asks_first(monkeypatch, agent, fake_os, answer, calls):
-    agent.confirm = text_mode.ask_human
-    _run(monkeypatch, agent, "shutdown", answer)
+    agent.ask = lambda action, seconds, stop: answer
+    _run(monkeypatch, agent, "shutdown")
     assert fake_os.shutdown.call_count == calls

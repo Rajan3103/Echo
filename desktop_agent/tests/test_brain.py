@@ -124,7 +124,7 @@ def test_tool_timeout_is_unknown_not_success(make, agent, fake_os):
     assert agent.execute("get_volume").ok  # a stuck tool doesn't block the next one
 
 
-def test_typing_stops_after_a_timeout(agent, fake_os):
+def test_typing_stops_after_a_timeout(yes_agent, fake_os):
     typed = []
 
     def slow_typing(text, still_allowed):
@@ -135,8 +135,8 @@ def test_typing_stops_after_a_timeout(agent, fake_os):
             time.sleep(0.02)
         return len(typed)
     fake_os.type_text.side_effect = slow_typing
-    agent.tool_timeout = 0.1
-    assert agent.execute("type_text", {"text": "x" * 500}).unknown
+    yes_agent.tool_timeout = 0.1
+    assert yes_agent.execute("type_text", {"text": "x" * 500}).unknown
     time.sleep(0.1)
     count = len(typed)
     time.sleep(0.1)
@@ -230,7 +230,7 @@ def test_failure_can_not_be_glossed_over(make, fake_os):
 
 
 def test_declined_confirmation_is_not_success(make, agent, fake_os):
-    agent.confirm = lambda tool, args: False
+    agent.ask = lambda action, seconds, stop: "no"
     brain, _ = make(use(("shutdown_computer", {})), say("Shutting down."), say("You declined, so we carry on."))
     answer = brain.ask("shut down")
     assert answer.text == "You declined, so we carry on."
@@ -253,7 +253,7 @@ def test_empty_answer_is_replaced(make):
 # --- Interruption and extra confirmation ---
 
 def test_ctrl_c_leaves_a_valid_conversation(make, agent, monkeypatch):
-    def interrupted(name, arguments):
+    def interrupted(name, arguments, **options):
         raise KeyboardInterrupt
     brain, model = make(use(("open_app", {"app": "chrome"}), ("get_volume", {})), say("Back again."))
     with monkeypatch.context() as patch:
@@ -266,7 +266,7 @@ def test_ctrl_c_leaves_a_valid_conversation(make, agent, monkeypatch):
 
 
 def test_clipboard_can_require_confirmation(agent, fake_os):
-    careful = replace(agent, also_confirm=frozenset({"read_clipboard"}))
+    careful = replace(agent, also_confirm={"read_clipboard": "it goes to the cloud"})
     assert not careful.execute("read_clipboard").ok
     fake_os.read_clipboard.assert_not_called()
 

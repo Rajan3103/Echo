@@ -10,3 +10,4 @@ venv/
 env/
 .pytest_cache/
 uploads/
+desktop_agent/logs/

@@ -39,7 +39,7 @@ def test_power_tools_need_confirmation(agent, fake_os, name, method):
     assert not agent.execute(name).ok  # refused by default
     getattr(fake_os, method).assert_not_called()
 
-    agent.confirm = Mock(return_value=True)
+    agent.ask = Mock(return_value="yes")
     assert agent.execute(name).ok
     getattr(fake_os, method).assert_called_once()
 
@@ -192,9 +192,10 @@ def test_list_windows(agent):
     assert len(agent.execute("list_windows").data["windows"]) == 4
 
 
-def test_type_into_named_and_active_window(agent, fake_os):
+def test_type_into_named_and_active_window(yes_agent, fake_os):
+    agent = yes_agent
     assert agent.execute("type_text", {"text": "héllo 👋\r\nbye", "window": "notepad"}).ok
-    fake_os.focus_window.assert_called_once_with(NOTEPAD.handle)
+    fake_os.focus_window.assert_called_with(NOTEPAD.handle)
     assert fake_os.type_text.call_args.args[0] == "héllo 👋\nbye"
     assert agent.execute("type_text", {"text": "x"}).ok
 
@@ -208,7 +209,8 @@ def test_type_into_named_and_active_window(agent, fake_os):
     Window(9, "Search", "SearchHost.exe", "Windows.UI.Core.CoreWindow"),
     Window(10, "Unknown", "", "Whatever"),
 ])
-def test_never_types_where_text_could_run(agent, fake_os, window):
+def test_never_types_where_text_could_run(yes_agent, fake_os, window):
+    agent = yes_agent
     fake_os.foreground_window.return_value = window
     fake_os.list_windows.return_value = [window]
     assert not agent.execute("type_text", {"text": "calc\n"}).ok
@@ -217,7 +219,8 @@ def test_never_types_where_text_could_run(agent, fake_os, window):
     fake_os.focus_window.assert_not_called()
 
 
-def test_typing_stops_when_the_focus_moves(agent, fake_os):
+def test_typing_stops_when_the_focus_moves(yes_agent, fake_os):
+    agent = yes_agent
     fake_os.foreground_window.side_effect = [NOTEPAD, TERMINAL]
     result = agent.execute("type_text", {"text": "hello"})
     assert not result.ok and "0 of 5" in result.message
@@ -299,7 +302,7 @@ def test_system_info_and_lock(agent, fake_os):
 
 
 def test_shutdown_delay_and_cancel(agent, fake_os):
-    agent.confirm = lambda tool, args: True
+    agent.ask = lambda action, seconds, stop: "yes"
     assert agent.execute("shutdown_computer", {"delay_seconds": 60}).ok
     fake_os.shutdown.assert_called_once_with(60)
     assert agent.execute("cancel_shutdown").ok

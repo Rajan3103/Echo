@@ -6,7 +6,7 @@ from typing import Any, Optional
 from .apps import AppCatalog
 from .brain import Action, Answer, Brain
 from .errors import AgentError
-from .registry import Agent, Args, Tool
+from .registry import Agent
 from .safety import OPENABLE_EXTENSIONS
 
 HELP = """Commands:
@@ -21,6 +21,8 @@ HELP = """Commands:
   battery | system info | lock | sleep | shutdown | shutdown in 10 minutes | cancel shutdown
   tools                       list every tool with its arguments
   call <tool> <json>          call a tool exactly as an AI would
+  dry run on | dry run off    only show what would happen
+  resume                      allow actions again after an emergency stop
   help | exit
 'type ... into' uses the last 'into'. Without it, the active window is this terminal, which is blocked."""
 
@@ -28,6 +30,8 @@ AI_HELP = """Just say what you want, for example: open chrome and turn the volum
   /volume 40   a direct command, without the AI (/help lists them)
   /tools       list every tool with its arguments
   /forget      forget the conversation so far
+  /dry run on  only show what would happen (/dry run off)
+  /resume      allow actions again after an emergency stop
   exit         leave (Ctrl+C stops a request)"""
 
 SIMPLE: dict[str, tuple[str, dict[str, Any]]] = {
@@ -114,16 +118,6 @@ def describe_tools(agent: Agent) -> str:
     return "\n".join(lines)
 
 
-def ask_human(tool: Tool, args: Args) -> bool:
-    values = args.model_dump(mode="json")
-    details = f" {values}" if values else ""
-    try:
-        return input(f"Really run {tool.name}{details}? [y/N] ").strip().lower() in ("y", "yes")
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return False
-
-
 def _run_command(agent: Agent, line: str, brain: Optional[Brain] = None) -> None:
     """Runs one direct command, without the AI."""
     command = line.lower()
@@ -132,6 +126,14 @@ def _run_command(agent: Agent, line: str, brain: Optional[Brain] = None) -> None
         return
     if command == "tools":
         print(describe_tools(agent))
+        return
+    if command in ("dry run on", "dry run off"):
+        agent.dry_run = command.endswith("on")
+        print(f"Dry run is {'on: nothing will really happen' if agent.dry_run else 'off: actions are real'}.")
+        return
+    if command == "resume":
+        agent.resume()
+        print("Ready again.")
         return
     try:
         name, arguments = parse(line, agent.context.apps)
@@ -175,7 +177,7 @@ def run(agent: Agent, brain: Optional[Brain] = None) -> None:
             return
         try:
             if brain is None:
-                _run_command(agent, line)
+                _run_command(agent, line.removeprefix("/"))
             elif line.lower() == "help":
                 print(AI_HELP)
             elif line.lower() == "/forget":

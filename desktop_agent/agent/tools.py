@@ -9,7 +9,8 @@ from urllib.parse import quote_plus
 from pydantic import Field, model_validator
 
 from .errors import AgentError
-from .registry import Args, Context, ToolResult, tool
+from .gate import Risk, visible
+from .registry import Args, Context, Plan, ToolResult, tool
 from .safety import check_can_type_into, check_openable, normalise_url
 
 SEARCH_URLS = {
@@ -31,7 +32,7 @@ class AppArgs(Args):
     app: str = Field(min_length=1, max_length=60, description="Friendly app name from list_apps, e.g. 'Chrome'")
 
 
-@tool("list_apps", read_only=True)
+@tool("list_apps", read_only=True, risk=Risk.LOW)
 def list_apps(args: Args, ctx: Context) -> ToolResult:
     """List the apps that may be opened and closed, and whether each is installed."""
     apps = {app.name: ctx.os.is_installed(app.exe, app.aumid) for app in ctx.apps.apps}
@@ -39,7 +40,7 @@ def list_apps(args: Args, ctx: Context) -> ToolResult:
     return ok("\n".join(lines), apps=apps)
 
 
-@tool("open_app", AppArgs)
+@tool("open_app", AppArgs, risk=Risk.LOW)
 def open_app(args: AppArgs, ctx: Context) -> ToolResult:
     """Open an app from the allowlist by its friendly name."""
     app = ctx.apps.get(args.app)
@@ -48,7 +49,7 @@ def open_app(args: AppArgs, ctx: Context) -> ToolResult:
     return ok(f"Opening {app.name}.")
 
 
-@tool("close_app", AppArgs)
+@tool("close_app", AppArgs, risk=Risk.LOW)
 def close_app(args: AppArgs, ctx: Context) -> ToolResult:
     """Ask every window of an allowlisted app to close. The app can still prompt to save work."""
     app = ctx.apps.get(args.app)
@@ -69,7 +70,7 @@ class WebsiteArgs(Args):
     site: str = Field(min_length=1, max_length=2000, description="A web address, or a saved name such as 'youtube'")
 
 
-@tool("open_website", WebsiteArgs)
+@tool("open_website", WebsiteArgs, risk=Risk.LOW, sends_data=True)
 def open_website(args: WebsiteArgs, ctx: Context) -> ToolResult:
     """Open an http or https website in the default browser."""
     url = ctx.apps.website(args.site) or normalise_url(args.site)
@@ -82,7 +83,7 @@ class SearchArgs(Args):
     engine: Literal["google", "bing", "duckduckgo", "youtube"] = "google"
 
 
-@tool("web_search", SearchArgs)
+@tool("web_search", SearchArgs, risk=Risk.LOW, sends_data=True)
 def web_search(args: SearchArgs, ctx: Context) -> ToolResult:
     """Show search results in the default browser."""
     url = SEARCH_URLS[args.engine] + quote_plus(args.query)
@@ -106,14 +107,14 @@ class LevelArgs(Args):
         return self.level if self.level is not None else max(0, min(100, current + self.change))
 
 
-@tool("get_volume", read_only=True)
+@tool("get_volume", read_only=True, risk=Risk.LOW)
 def get_volume(args: Args, ctx: Context) -> ToolResult:
     """Get the speaker volume."""
     level, muted = ctx.os.get_volume()
     return ok(f"Volume is {level}%{' (muted)' if muted else ''}.", level=level, muted=muted)
 
 
-@tool("set_volume", LevelArgs)
+@tool("set_volume", LevelArgs, risk=Risk.LOW)
 def set_volume(args: LevelArgs, ctx: Context) -> ToolResult:
     """Set or change the speaker volume."""
     level = args.target(ctx.os.get_volume()[0])
@@ -125,21 +126,21 @@ class MuteArgs(Args):
     muted: bool
 
 
-@tool("set_mute", MuteArgs)
+@tool("set_mute", MuteArgs, risk=Risk.LOW)
 def set_mute(args: MuteArgs, ctx: Context) -> ToolResult:
     """Mute or unmute the speakers."""
     ctx.os.set_mute(args.muted)
     return ok("Muted." if args.muted else "Unmuted.")
 
 
-@tool("get_brightness", read_only=True)
+@tool("get_brightness", read_only=True, risk=Risk.LOW)
 def get_brightness(args: Args, ctx: Context) -> ToolResult:
     """Get the screen brightness."""
     level = ctx.os.get_brightness()
     return ok(f"Brightness is {level}%.", level=level)
 
 
-@tool("set_brightness", LevelArgs)
+@tool("set_brightness", LevelArgs, risk=Risk.LOW)
 def set_brightness(args: LevelArgs, ctx: Context) -> ToolResult:
     """Set or change the screen brightness."""
     level = args.target(ctx.os.get_brightness() if args.level is None else 0)
@@ -151,14 +152,14 @@ class MediaArgs(Args):
     action: Literal["play_pause", "next", "previous", "stop"]
 
 
-@tool("media_key", MediaArgs)
+@tool("media_key", MediaArgs, risk=Risk.LOW)
 def media_key(args: MediaArgs, ctx: Context) -> ToolResult:
     """Press a media key: play/pause, next, previous or stop."""
     ctx.os.press_media_key(args.action)
     return ok(f"Pressed {args.action.replace('_', '/')}.")
 
 
-@tool("take_screenshot")
+@tool("take_screenshot", risk=Risk.LOW)
 def take_screenshot(args: Args, ctx: Context) -> ToolResult:
     """Save a screenshot of all displays to Pictures\\Echo Screenshots."""
     path = ctx.os.pictures_folder() / "Echo Screenshots" / f"{datetime.now():%Y-%m-%d %H-%M-%S-%f}.png"
@@ -183,7 +184,7 @@ def _find_window(name: str, ctx: Context):
     raise AgentError(f"No open window matches '{name}'.")
 
 
-@tool("list_windows", read_only=True)
+@tool("list_windows", read_only=True, risk=Risk.LOW, untrusted="window titles")
 def list_windows(args: Args, ctx: Context) -> ToolResult:
     """List the open windows, front to back."""
     windows = ctx.os.list_windows()
@@ -195,13 +196,14 @@ class WindowArgs(Args):
     window: str = Field(min_length=1, max_length=300, description="App name or part of a window title")
 
 
-@tool("switch_window", WindowArgs)
+@tool("switch_window", WindowArgs, risk=Risk.LOW)
 def switch_window(args: WindowArgs, ctx: Context) -> ToolResult:
     """Bring an open window to the front."""
     window = _find_window(args.window, ctx)
     if not ctx.os.focus_window(window.handle):
-        raise AgentError(f"Windows didn't allow switching to '{window.title}'.")
-    return ok(f"Switched to '{window.title}'.")
+        raise AgentError(f"Windows didn't allow switching to {window.process}.")
+    # The title is left out: a website chooses its own, and this text goes to the AI
+    return ok(f"Switched to {window.process}.")
 
 
 class TypeArgs(Args):
@@ -210,36 +212,44 @@ class TypeArgs(Args):
                                   description="App name or window title to switch to first. Default: the active window")
 
 
-@tool("type_text", TypeArgs)
-def type_text(args: TypeArgs, ctx: Context) -> ToolResult:
-    """Type text into a window. Terminals, code editors and the Run dialog are blocked."""
+def _plan_typing(args: TypeArgs, ctx: Context) -> Plan:
     text = args.text.replace("\r\n", "\n")
     if any(ord(c) < 32 and c not in "\n\t" for c in text):
         raise AgentError("The text contains control characters.")
-    if args.window:
-        target = _find_window(args.window, ctx)
-        check_can_type_into(target.process, target.class_name)
-        if not ctx.os.focus_window(target.handle):
-            raise AgentError(f"Windows didn't allow switching to '{target.title}'.")
-    else:
-        target = ctx.os.foreground_window()
-        if target is None:
-            raise AgentError("No window is active.")
-        check_can_type_into(target.process, target.class_name)
+    target = _find_window(args.window, ctx) if args.window else ctx.os.foreground_window()
+    if target is None:
+        raise AgentError("No window is active.")
+    check_can_type_into(target.process, target.class_name)
+    enters = text.count("\n")
+    warning = f" This presses Enter {enters} time(s), which can send a message." if enters else ""
+    return Plan(f"Type {visible(text)} into {target.process}, window {visible(target.title, 100)}.{warning}", target)
+
+
+@tool("type_text", TypeArgs, risk=Risk.TYPING, plan=_plan_typing, secret_args=frozenset({"text"}))
+def type_text(args: TypeArgs, ctx: Context) -> ToolResult:
+    """Type text into a window. Terminals, code editors and the Run dialog are blocked."""
+    text = args.text.replace("\r\n", "\n")
+    target = ctx.target  # the window that was confirmed
+    if target not in ctx.os.list_windows():
+        raise AgentError("That window was closed or changed since you confirmed, so nothing was typed.")
+    check_can_type_into(target.process, target.class_name)
+    if not ctx.os.focus_window(target.handle):
+        raise AgentError(f"Windows didn't allow switching to {target.process}.")
 
     def still_focused() -> bool:
-        if ctx.cancelled.is_set():
+        if ctx.halted():
             return False
         current = ctx.os.foreground_window()
         return current is not None and current.handle == target.handle
 
     typed = ctx.os.type_text(text, still_focused)
     if typed < len(text):
-        raise AgentError(f"Stopped after {typed} of {len(text)} characters because the active window changed.")
-    return ok(f"Typed {typed} characters into '{target.title}'.")
+        why = "it was stopped" if ctx.halted() else "the active window changed"
+        raise AgentError(f"Stopped after {typed} of {len(text)} characters because {why}.")
+    return ok(f"Typed {typed} characters into {target.process}.")
 
 
-@tool("read_clipboard", read_only=True)
+@tool("read_clipboard", read_only=True, risk=Risk.LOW, untrusted="the clipboard", secret_output=True)
 def read_clipboard(args: Args, ctx: Context) -> ToolResult:
     """Read the text on the clipboard."""
     text = ctx.os.read_clipboard()
@@ -250,7 +260,7 @@ class ClipboardArgs(Args):
     text: str = Field(max_length=100_000)
 
 
-@tool("write_clipboard", ClipboardArgs)
+@tool("write_clipboard", ClipboardArgs, risk=Risk.LOW, secret_args=frozenset({"text"}))
 def write_clipboard(args: ClipboardArgs, ctx: Context) -> ToolResult:
     """Replace the clipboard with text."""
     ctx.os.write_clipboard(args.text)
@@ -283,7 +293,7 @@ def _find_files(name: str, limit: int, ctx: Context) -> tuple[list[Path], bool]:
     return list(found), False
 
 
-@tool("find_files", FindArgs, read_only=True)
+@tool("find_files", FindArgs, read_only=True, risk=Risk.LOW, untrusted="file names")
 def find_files(args: FindArgs, ctx: Context) -> ToolResult:
     """Find files by name in Desktop, Documents, Downloads, Pictures, Music and Videos."""
     if not args.name.split():
@@ -299,7 +309,7 @@ class OpenFileArgs(Args):
     file: str = Field(min_length=1, max_length=1000, description="Absolute path, or a file name to look for")
 
 
-@tool("open_file", OpenFileArgs)
+@tool("open_file", OpenFileArgs, risk=Risk.LOW, untrusted="file names")
 def open_file(args: OpenFileArgs, ctx: Context) -> ToolResult:
     """Open a document, picture, song or video from your personal folders in its default app."""
     file = args.file.strip().strip('"')
@@ -322,7 +332,7 @@ def open_file(args: OpenFileArgs, ctx: Context) -> ToolResult:
 
 # --- System ---
 
-@tool("battery_status", read_only=True)
+@tool("battery_status", read_only=True, risk=Risk.LOW)
 def battery_status(args: Args, ctx: Context) -> ToolResult:
     """Get the battery level and whether it is charging."""
     battery = ctx.os.battery()
@@ -334,21 +344,21 @@ def battery_status(args: Args, ctx: Context) -> ToolResult:
     return ok(message, **battery)
 
 
-@tool("system_info", read_only=True)
+@tool("system_info", read_only=True, risk=Risk.LOW)
 def system_info(args: Args, ctx: Context) -> ToolResult:
     """Get Windows version, CPU, memory, disk and uptime."""
     info = ctx.os.system_info()
     return ok("\n".join(f"{key.replace('_', ' ')}: {value}" for key, value in info.items()), **info)
 
 
-@tool("lock_screen")
+@tool("lock_screen", risk=Risk.LOW)
 def lock_screen(args: Args, ctx: Context) -> ToolResult:
     """Lock the screen."""
     ctx.os.lock()
     return ok("Locked.")
 
 
-@tool("sleep_computer", needs_confirmation=True)
+@tool("sleep_computer", risk=Risk.POWER, plan=lambda args, ctx: Plan("Put this computer to sleep now."))
 def sleep_computer(args: Args, ctx: Context) -> ToolResult:
     """Put the computer to sleep."""
     ctx.os.sleep()
@@ -359,14 +369,15 @@ class ShutdownArgs(Args):
     delay_seconds: int = Field(30, ge=10, le=86_400, description="Time left to cancel")
 
 
-@tool("shutdown_computer", ShutdownArgs, needs_confirmation=True)
+@tool("shutdown_computer", ShutdownArgs, risk=Risk.POWER,
+      plan=lambda args, ctx: Plan(f"Shut this computer down in {args.delay_seconds} seconds."))
 def shutdown_computer(args: ShutdownArgs, ctx: Context) -> ToolResult:
     """Shut the computer down after a delay. It can be cancelled until then."""
     ctx.os.shutdown(args.delay_seconds)
     return ok(f"Shutting down in {args.delay_seconds} seconds. Use 'cancel shutdown' to stop it.")
 
 
-@tool("cancel_shutdown")
+@tool("cancel_shutdown", risk=Risk.LOW)
 def cancel_shutdown(args: Args, ctx: Context) -> ToolResult:
     """Cancel a pending shutdown."""
     ctx.os.cancel_shutdown()
