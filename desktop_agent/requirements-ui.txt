@@ -1,0 +1,2 @@
+-r requirements-voice.txt
+PySide6-Essentials>=6.8

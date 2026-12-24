@@ -105,6 +105,10 @@ class Agent:
     tool_timeout: float = 30
     # Low-risk tools that need confirmation anyway, with the reason
     also_confirm: Mapping[str, str] = field(default_factory=dict)
+    # Tools you turned off
+    blocked: frozenset[str] = frozenset()
+    # Told about each call before it starts (result None) and after it, for display. Private arguments are left out.
+    on_action: Optional[Callable[[str, dict[str, Any], Optional[ToolResult]], None]] = None
     log: Optional[ActionLog] = None
     tools: dict[str, Tool] = field(default_factory=lambda: dict(TOOLS))
 
@@ -138,6 +142,8 @@ class Agent:
         """
         tool = self.tools.get(name)
         note = {"decision": "refused"}  # how the gate decided, for the log
+        result = None
+        self._show(tool, arguments, None)
         try:
             result = self._execute(tool, name, arguments, after_reading, note)
         except BaseException as e:
@@ -145,12 +151,26 @@ class Agent:
             raise
         finally:
             self._write_log(tool, name, arguments, source, note["decision"], result)
+            self._show(tool, arguments, result)
         return result
+
+    def _show(self, tool: Optional[Tool], arguments: Any, result: Optional[ToolResult]) -> None:
+        if self.on_action is None or tool is None:
+            return
+        shown = {k: v for k, v in arguments.items() if k in tool.args.model_fields and k not in tool.secret_args
+                 } if isinstance(arguments, dict) else {}
+        try:
+            self.on_action(tool.name, shown, result)
+        except Exception:
+            pass  # a display problem must not affect the action
 
     def _execute(self, tool: Optional[Tool], name: str, arguments: Any, after_reading: Optional[str],
                  note: dict[str, str]) -> ToolResult:
         if tool is None:
             return ToolResult(ok=False, message=f"There is no tool called '{name}'.")
+        if name in self.blocked:
+            note["decision"] = "turned off"
+            return ToolResult(ok=False, message=f"{name} is turned off in the settings.")
         try:
             args = tool.args.model_validate(arguments or {})
         except ValidationError as e:
@@ -244,4 +264,4 @@ class Agent:
         """Tool definitions in the OpenAI function-calling format, like the backend's BaseTool."""
         return [{"type": "function", "function": {
             "name": tool.name, "description": tool.description, "parameters": _simplify(tool.args.model_json_schema()),
-        }} for tool in self.tools.values()]
+        }} for tool in self.tools.values() if tool.name not in self.blocked]

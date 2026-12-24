@@ -32,13 +32,15 @@ def dll(monkeypatch):
 
 def test_no_code_path_can_start_a_shell():
     banned_calls = {"system", "popen", "eval", "exec", "Popen", "run_command", "WinExec", "ShellExecute", "CreateProcess"}
-    for file in [*AGENT_DIR.glob("*.py"), AGENT_DIR.parent / "main.py"]:
+    for file in [*AGENT_DIR.rglob("*.py"), AGENT_DIR.parent / "main.py"]:
         for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 names = [a.name for a in node.names] + [getattr(node, "module", None) or ""]
                 assert "subprocess" not in names, file
             if isinstance(node, ast.Call):
                 name = getattr(node.func, "attr", getattr(node.func, "id", None))
+                if name == "exec" and isinstance(node.func, ast.Attribute) and not node.args:
+                    continue  # Qt's app.exec() runs the window
                 assert name not in banned_calls, f"{file.name}:{node.lineno} calls {name}"
 
 

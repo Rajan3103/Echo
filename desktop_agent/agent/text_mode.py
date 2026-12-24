@@ -1,7 +1,7 @@
 """The prompt. Requests go to the AI; direct commands become the same tool calls without it."""
 import json
 import re
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from .apps import AppCatalog
 from .brain import Action, Answer, Brain
@@ -118,46 +118,99 @@ def describe_tools(agent: Agent) -> str:
     return "\n".join(lines)
 
 
-def _run_command(agent: Agent, line: str, brain: Optional[Brain] = None) -> None:
+def _run_command(agent: Agent, line: str, brain: Optional[Brain] = None,
+                 show: Callable[[str], None] = print) -> None:
     """Runs one direct command, without the AI."""
     command = line.lower()
     if command == "help":
-        print(HELP)
+        show(HELP)
         return
     if command == "tools":
-        print(describe_tools(agent))
+        show(describe_tools(agent))
         return
     if command in ("dry run on", "dry run off"):
         agent.dry_run = command.endswith("on")
-        print(f"Dry run is {'on: nothing will really happen' if agent.dry_run else 'off: actions are real'}.")
+        show(f"Dry run is {'on: nothing will really happen' if agent.dry_run else 'off: actions are real'}.")
         return
     if command == "resume":
         agent.resume()
-        print("Ready again.")
+        show("Ready again.")
         return
     try:
         name, arguments = parse(line, agent.context.apps)
     except AgentError as e:
-        print(f"Error: {e}")
+        show(f"Error: {e}")
         return
     result = agent.execute(name, arguments)
     if brain:
         brain.remember_command(line, name, arguments, result)
-    print(result.message if result.ok else f"Error: {result.message}")
+    show(result.message if result.ok else f"Error: {result.message}")
 
 
 _LABELS = {"success": "ok", "failed": "failed", "unknown": "unknown", "dry_run": "dry run"}
 
 
-def format_answer(answer: Answer) -> str:
-    """The tools' own account of what happened, followed by Echo's words."""
+def action_lines(answer: Answer) -> list[str]:
+    """The tools' own account of what happened."""
     def line(action: Action) -> str:
-        return f"  [{_LABELS[action.status]}] {action.result.message.removeprefix('[dry run] ')}"
+        return f"[{_LABELS[action.status]}] {action.result.message.removeprefix('[dry run] ')}"
     # Successful lookups are left out: they changed nothing and can be long
     lines = [line(a) for a in answer.actions if not (a.read_only and a.status == "success")]
     if answer.nothing_ran:
-        lines.append("  [no action was taken]")
-    return "\n".join([*lines, f"Echo: {answer.text}"])
+        lines.append("[no action was taken]")
+    return lines
+
+
+def format_answer(answer: Answer) -> str:
+    """What happened, followed by Echo's words."""
+    return "\n".join([*(f"  {line}" for line in action_lines(answer)), f"Echo: {answer.text}"])
+
+
+def handle_line(agent: Agent, brain: Optional[Brain], line: str, show: Callable[[str], None] = print) -> bool:
+    """Handles one typed line. Returns False if it asks to leave."""
+    if not line:
+        return True
+    if line.lower() in ("exit", "quit", "/exit", "/quit"):
+        return False
+    try:
+        if brain is None:
+            _run_command(agent, line.removeprefix("/"), show=show)
+        elif line.lower() == "help":
+            show(AI_HELP)
+        elif line.lower() == "/forget":
+            brain.reset()
+            show("Forgotten.")
+        elif line.startswith("/"):
+            _run_command(agent, line[1:].strip(), brain, show)
+        else:
+            show(format_answer(brain.ask(line)))
+    except KeyboardInterrupt:
+        show("\nStopped.")
+    return True
+
+
+def reply(agent: Agent, brain: Optional[Brain], text: str) -> Answer:
+    """Handles one request in plain words, spoken or typed."""
+    if brain:
+        return brain.ask(text)
+    try:
+        name, arguments = parse(text.strip().rstrip(".!?"), agent.context.apps)
+    except AgentError:
+        return Answer("I don't know that command.")
+    return Answer(agent.execute(name, arguments).message)
+
+
+def spoken(answer: Answer) -> str:
+    # The screen shows [no action was taken]; someone only listening must learn it too
+    unclear = answer.nothing_ran and not answer.text.rstrip().endswith("?")
+    return f"{answer.text} No action was taken." if unclear else answer.text
+
+
+def answer_speech(agent: Agent, brain: Optional[Brain], text: str) -> str:
+    """Handles one spoken request, shows the answer and returns what to say."""
+    answer = reply(agent, brain, text)
+    print(format_answer(answer), flush=True)
+    return spoken(answer)
 
 
 def run(agent: Agent, brain: Optional[Brain] = None) -> None:
@@ -171,21 +224,5 @@ def run(agent: Agent, brain: Optional[Brain] = None) -> None:
         except (EOFError, KeyboardInterrupt):
             print()
             return
-        if not line:
-            continue
-        if line.lower() in ("exit", "quit", "/exit", "/quit"):
+        if not handle_line(agent, brain, line):
             return
-        try:
-            if brain is None:
-                _run_command(agent, line.removeprefix("/"))
-            elif line.lower() == "help":
-                print(AI_HELP)
-            elif line.lower() == "/forget":
-                brain.reset()
-                print("Forgotten.")
-            elif line.startswith("/"):
-                _run_command(agent, line[1:].strip(), brain)
-            else:
-                print(format_answer(brain.ask(line)))
-        except KeyboardInterrupt:
-            print("\nStopped.")

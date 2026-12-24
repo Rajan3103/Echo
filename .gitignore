@@ -11,3 +11,5 @@ env/
 .pytest_cache/
 uploads/
 desktop_agent/logs/
+desktop_agent/models/
+.env.new

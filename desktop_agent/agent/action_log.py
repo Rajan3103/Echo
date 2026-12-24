@@ -58,6 +58,9 @@ class ActionLog:
         self._handler: Optional[RotatingFileHandler] = None
         self._warned = False
 
+    def set_secrets(self, secrets: Iterable[str]) -> None:
+        self._secrets = [s for s in secrets if s]
+
     def write(self, *, secret_values: Iterable[str] = (), **entry: Any) -> None:
         entry = redact(entry, [*self._secrets, *secret_values])
         line = json.dumps({"time": datetime.now().astimezone().isoformat(timespec="seconds"), **entry},

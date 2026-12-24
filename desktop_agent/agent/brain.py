@@ -72,6 +72,8 @@ class Answer:
     actions: list[Action] = field(default_factory=list)
     # True if the user asked for something but no tool ran
     nothing_ran: bool = False
+    # True if the AI model couldn't be used
+    failed: bool = False
 
 
 class Brain:
@@ -83,6 +85,7 @@ class Brain:
         self.model_timeout = model_timeout
         self.request_timeout = request_timeout  # total model time for one request
         self.history_turns = history_turns
+        self.stop_message = "Emergency stop. I won't do anything until you type /resume."
         self._turns: list[list[dict]] = []
         self._worker = Worker()
         self._next_call = 0
@@ -119,18 +122,20 @@ class Brain:
     def ask(self, text: str) -> Answer:
         turn: list[dict] = [{"role": "user", "content": text}]
         actions: list[Action] = []
+        failed = False
         try:
             reply = self._work(turn, actions)
         except ModelError as e:
             reply = self._report(actions, str(e))
+            failed = True
         except KeyboardInterrupt:
             reply = self._report(actions, "Stopped, as you asked.")
         except Aborted:
-            reply = self._report(actions, "Emergency stop. I won't do anything until you type /resume.")
+            reply = self._report(actions, self.stop_message)
         # What gets remembered is what was shown, never a rejected answer
         turn.append({"role": "assistant", "content": reply})
         self._remember(turn)
-        return Answer(reply, actions, nothing_ran=not actions and bool(_REQUEST.search(text)))
+        return Answer(reply, actions, nothing_ran=not actions and bool(_REQUEST.search(text)), failed=failed)
 
     def _work(self, turn: list[dict], actions: list[Action]) -> str:
         """Lets the model and the tools take turns. Returns the final answer."""

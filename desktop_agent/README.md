@@ -11,6 +11,8 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 copy .env.example .env                  # then choose the AI, see below
 .venv\Scripts\python main.py            # talk to Echo
+.venv\Scripts\pythonw main.py --ui      # the window, without a console
+.venv\Scripts\python main.py --voice    # hands-free, see VOICE.md for the one-time setup
 .venv\Scripts\python main.py --no-ai    # direct commands only, type 'help'
 .venv\Scripts\python main.py --dry-run  # shows which tools would run, does nothing
 .venv\Scripts\python -m pytest          # Windows calls are mocked
@@ -19,6 +21,25 @@ copy .env.example .env                  # then choose the AI, see below
 With the AI on, start a line with `/` for a direct command, such as `/volume 40`. `/forget` clears the conversation.
 
 `call <tool> <json>` in direct commands calls a tool exactly as an AI would, for example `call set_volume {"level": 30}`.
+
+## The window
+
+`--ui` shows a small window that stays on top, and an icon in the system tray. It uses voice if that is set up (see
+[VOICE.md](VOICE.md)), and typing always works.
+
+- **Orb:** blue is idle, bright blue with ripples is listening, purple is thinking, pulsing blue is speaking, red is an
+  error or stopped. Click it to show only the orb, and drag the window anywhere.
+- **Confirm / Cancel:** the exact action, for 15 seconds. You can also say or type "yes". Confirm reacts after 0.7 seconds,
+  and never to Enter or space, so a stray click or key can't confirm.
+- **Mute mic** turns the microphone off, not just ignores it.
+- **Stop** ends the current request and speech, and cancels a shutdown Echo planned. Ctrl+Alt+X does the same, but blocks
+  everything until you press **Resume**.
+- **X** only hides the window, and Echo keeps listening. Quit from the tray menu.
+- **Settings** (microphone, voice, AI model, permissions) are saved in `.env`. Each tool can be allowed, asked about first or
+  turned off. Risky tools can't be set to "Allow".
+
+The window and the agent are one process, so there is no local server that another program could reach. A test checks this.
+Tools can't see or type into Echo's own window.
 
 ## Choosing the AI
 
@@ -68,7 +89,8 @@ Every tool has a risk level, and every call goes through `Agent.execute`:
   seconds, or with any other answer, it isn't run. One yes covers one action. Set `SPEAK_CONFIRMATIONS=true` to hear
   it as well.
 - Deleting files, sending messages and terminal commands have risk levels too, but no tool does these today.
-- Only the console can confirm. A "yes" in the conversation, from the AI, from a pipe or typed ahead doesn't count.
+- Only the confirmation prompt counts, by keyboard or, in voice mode, by voice. A "yes" in the conversation, from the AI,
+  from a pipe or typed ahead doesn't.
 - As a second barrier, tools reach Windows through a guard that refuses risky functions without a confirmation, even if
   a tool is labelled wrongly.
 
@@ -108,5 +130,9 @@ as safe or risky.
 | `agent/honesty.py` | Checks the AI's answer against the tool results |
 | `agent/models.py` | Ollama and OpenAI clients |
 | `agent/config.py` | Reads `.env` |
+| `agent/voice/` | Microphone, wake word, transcription, speech and the voice conversation |
+| `agent/assembly.py` | Builds the agent from the settings, including permissions |
+| `agent/settings_file.py` | Changes `.env` safely |
+| `agent/ui/` | The window: `session.py` runs Echo, `orb.py`, `window.py`, `settings.py` and `app.py` (tray) show it |
 | `agent/worker.py` | Time limits for tools and models |
 

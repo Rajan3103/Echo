@@ -156,15 +156,21 @@ class WindowsOS:
             process = ""
         return Window(handle, win32gui.GetWindowText(handle), process, win32gui.GetClassName(handle))
 
+    @staticmethod
+    def _is_own(handle: int) -> bool:
+        """Echo's own window is hidden from the tools, so the AI can't type requests or a yes into it."""
+        return win32process.GetWindowThreadProcessId(handle)[1] == os.getpid()
+
     def list_windows(self) -> list[Window]:
-        """Visible top-level windows, front to back."""
+        """Visible top-level windows of other programs, front to back."""
         handles: list[int] = []
 
         def visit(handle, _):
             cloaked = wintypes.DWORD()
             ctypes.windll.dwmapi.DwmGetWindowAttribute(
                 wintypes.HWND(handle), _DWMWA_CLOAKED, ctypes.byref(cloaked), ctypes.sizeof(cloaked))
-            if win32gui.IsWindowVisible(handle) and win32gui.GetWindowText(handle) and not cloaked.value:
+            if (win32gui.IsWindowVisible(handle) and win32gui.GetWindowText(handle) and not cloaked.value
+                    and not self._is_own(handle)):
                 handles.append(handle)
             return True
 
@@ -180,7 +186,7 @@ class WindowsOS:
     def foreground_window(self) -> Optional[Window]:
         handle = win32gui.GetForegroundWindow()
         try:
-            return self._window(handle) if handle else None
+            return self._window(handle) if handle and not self._is_own(handle) else None
         except pywintypes.error:
             return None
 

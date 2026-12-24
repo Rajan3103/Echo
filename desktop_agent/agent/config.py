@@ -26,8 +26,32 @@ class Settings(BaseModel):
     tool_timeout_seconds: float = Field(30, gt=0)
     dry_run: bool = False
     speak_confirmations: bool = False
+    # Tool names, separated by commas
+    ask_first_tools: frozenset[str] = frozenset()
+    blocked_tools: frozenset[str] = frozenset()
     emergency_stop_hotkey: str = "ctrl+alt+x"
+    # Voice
+    wake_word: str = "hey_jarvis"
+    wake_threshold: float = Field(0.5, gt=0, lt=1)
+    push_to_talk_hotkey: str = "ctrl+alt+v"
+    audio_input: Optional[str] = None
+    audio_output: Optional[str] = None
+    whisper_model: str = "base.en"
+    whisper_language: str = "en"
+    whisper_device: Literal["cpu", "cuda"] = "cpu"
+    tts_engine: Literal["piper", "windows"] = "piper"
+    piper_voice: str = "en_GB-alan-medium"
+    windows_voice: Optional[str] = None
+    silence_seconds: float = Field(0.8, ge=0.3, le=5)
+    follow_up_seconds: float = Field(6, ge=0, le=30)
+    voice_volume: float = Field(0.7, gt=0, le=1)
+    voice_chime: bool = True
     history_turns: int = Field(8, ge=0, le=50)
+
+    @field_validator("ask_first_tools", "blocked_tools", mode="before")
+    @classmethod
+    def _split(cls, value):
+        return [part.strip() for part in value.split(",") if part.strip()] if isinstance(value, str) else value
 
     @field_validator("ai_provider", mode="before")
     @classmethod

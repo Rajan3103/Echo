@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 
 
@@ -6,39 +7,63 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Echo desktop agent for Windows")
     parser.add_argument("--dry-run", action="store_true", help="show which tools would run without running them")
     parser.add_argument("--no-ai", action="store_true", help="only accept direct commands")
+    parser.add_argument("--ui", action="store_true", help="window with an animated orb, voice and a tray icon")
+    parser.add_argument("--voice", action="store_true", help="hands-free voice")
+    parser.add_argument("--setup-voice", action="store_true", help="download the voice models, once")
+    parser.add_argument("--list-audio", action="store_true", help="list microphones and speakers")
     options = parser.parse_args()
     if sys.platform != "win32":
         print("This app only runs on Windows.", file=sys.stderr)
         return 1
+    if sys.stdout is None:  # pythonw has no console
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="replace")  # window titles can hold characters the console can't show
 
+    if options.ui:
+        try:
+            from agent.ui import app
+        except ImportError as e:
+            print(f"The window needs more packages ({e.name}). Run: python -m pip install -r requirements-ui.txt",
+                  file=sys.stderr)
+            return 1
+        return app.run(dry_run=options.dry_run, use_ai=not options.no_ai)
+
     from agent import text_mode, tools  # noqa: F401 - importing tools registers them
-    from agent.action_log import ActionLog
-    from agent.apps import AppCatalog
-    from agent.brain import Brain
+    from agent.assembly import create_agent, create_brain
     from agent.config import Settings
     from agent.console import ConsoleConfirmation
     from agent.emergency import start_hotkey
     from agent.errors import AgentError
-    from agent.models import create_model
-    from agent.registry import Agent, Context
-    from agent.windows import WindowsOS
 
     try:
         settings = Settings.load()
     except AgentError as e:
         print(e, file=sys.stderr)
         return 1
-    model = None if options.no_ai else create_model(settings)
-    # The clipboard may hold passwords, so ask before its text goes to a cloud service
-    to_cloud = model and settings.ai_provider == "openai"
-    also_confirm = {"read_clipboard": "the text would be sent to OpenAI"} if to_cloud else {}
-    key = settings.openai_api_key
-    log = ActionLog(secrets=[key.get_secret_value()] if key else [])
-    agent = Agent(Context(WindowsOS(), AppCatalog.load()), ask=ConsoleConfirmation(settings.speak_confirmations),
-                  dry_run=options.dry_run or settings.dry_run, tool_timeout=settings.tool_timeout_seconds,
-                  also_confirm=also_confirm, log=log)
+    if options.voice or options.setup_voice or options.list_audio:
+        try:
+            from agent.voice import audio, setup, start
+        except ImportError as e:
+            print(f"Voice needs more packages ({e.name}). Run: python -m pip install -r requirements-voice.txt",
+                  file=sys.stderr)
+            return 1
+        try:
+            if options.list_audio:
+                print(audio.list_devices())
+                return 0
+            if options.setup_voice:
+                setup.download(settings)
+                return 0
+        except AgentError as e:
+            print(e, file=sys.stderr)
+            return 1
+    try:
+        agent = create_agent(settings, ConsoleConfirmation(settings.speak_confirmations), use_ai=not options.no_ai,
+                             dry_run=options.dry_run)
+    except AgentError as e:
+        print(e, file=sys.stderr)
+        return 1
 
     def on_emergency_stop():
         agent.emergency_stop()
@@ -51,8 +76,18 @@ def main() -> int:
         print(f"WARNING: {e} Set EMERGENCY_STOP_HOTKEY in .env to another one.", file=sys.stderr)
     if agent.dry_run:
         print("Dry run: nothing will really happen.")
-    brain = model and Brain(agent, model, settings.max_steps, settings.model_timeout_seconds,
-                            settings.request_timeout_seconds, settings.history_turns)
+    brain = None if options.no_ai else create_brain(agent, settings)
+    if options.voice:
+        by_keyboard = agent.ask
+        try:
+            start.run(agent, brain, settings)
+            return 0
+        except KeyboardInterrupt:
+            print()
+            return 0
+        except AgentError as e:
+            print(f"Voice is off: {e}\nContinuing in text mode.", file=sys.stderr)
+            agent.ask = by_keyboard
     text_mode.run(agent, brain)
     return 0
 

@@ -12,6 +12,7 @@ from .errors import AgentError
 _MODIFIERS = {"alt": 1, "ctrl": 2, "shift": 4, "win": 8}
 _NO_REPEAT = 0x4000
 _WM_HOTKEY = 0x0312
+_WM_QUIT = 0x0012
 _NAMED_KEYS = {"end": 0x23, "home": 0x24, "delete": 0x2E, "pause": 0x13, "space": 0x20, "backspace": 0x08}
 
 
@@ -31,8 +32,11 @@ def parse_hotkey(text: str) -> tuple[int, int]:
     return sum(_MODIFIERS[m] for m in set(modifiers)), code
 
 
-def start_hotkey(hotkey: str, on_press: Callable[[], None]) -> None:
-    """Calls on_press from a background thread whenever the hotkey is pressed. Raises if it is taken."""
+def start_hotkey(hotkey: str, on_press: Callable[[], None], purpose: str = "emergency-stop") -> Callable[[], None]:
+    """Calls on_press from a background thread whenever the hotkey is pressed. Raises if it is taken.
+
+    Returns a function that gives the hotkey back.
+    """
     modifiers, key = parse_hotkey(hotkey)
     ready = threading.Event()
     problems: list[str] = []
@@ -49,8 +53,15 @@ def start_hotkey(hotkey: str, on_press: Callable[[], None]) -> None:
         while ctypes.windll.user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             if message.message == _WM_HOTKEY:
                 on_press()
+        win32gui.UnregisterHotKey(None, 1)
 
-    threading.Thread(target=listen, name="emergency-stop", daemon=True).start()
+    thread = threading.Thread(target=listen, name=purpose, daemon=True)
+    thread.start()
     ready.wait(5)
     if problems or not ready.is_set():
-        raise AgentError(f"The emergency-stop hotkey {hotkey} couldn't be set up: {''.join(problems) or 'no answer'}")
+        raise AgentError(f"The {purpose} hotkey {hotkey} couldn't be set up: {''.join(problems) or 'no answer'}")
+
+    def release() -> None:
+        ctypes.windll.user32.PostThreadMessageW(thread.native_id, _WM_QUIT, 0, 0)
+        thread.join(2)
+    return release

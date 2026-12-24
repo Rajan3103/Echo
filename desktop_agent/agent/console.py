@@ -14,28 +14,56 @@ def _drop_typed_ahead() -> None:
         msvcrt.getwch()
 
 
+class LineReader:
+    """Reads a line from the console without blocking, so that something else can go on meanwhile."""
+
+    def __init__(self):
+        self._text = ""
+
+    def clear(self) -> None:
+        self._text = ""
+        if sys.stdin.isatty():
+            _drop_typed_ahead()
+
+    def waiting(self) -> bool:
+        """Whether a whole line is ready. Unknown here, so a typed line waits for the end of the conversation."""
+        return False
+
+    def poll(self) -> Optional[str]:
+        """Handles the keys pressed so far. Returns the line once Enter was pressed."""
+        if not sys.stdin.isatty():
+            return None
+        while msvcrt.kbhit():
+            char = msvcrt.getwch()
+            if char in "\r\n":
+                text, self._text = self._text, ""
+                print()
+                return text
+            if char == "\x03":  # Ctrl+C
+                raise KeyboardInterrupt
+            if char in "\x00\xe0":  # arrow and function keys come in pairs
+                msvcrt.getwch()
+            elif char == "\b":
+                if self._text:
+                    self._text = self._text[:-1]
+                    print("\b \b", end="", flush=True)
+            elif char.isprintable():
+                self._text += char
+                print(char, end="", flush=True)
+        return None
+
+
 def _read_line(seconds: float, stop: threading.Event) -> Optional[str]:
     """Like input(), but gives up after some seconds. Returns None if nothing was entered in time."""
+    reader = LineReader()
     deadline = time.monotonic() + seconds
-    text = ""
-    while time.monotonic() < deadline and not stop.is_set():
-        if not msvcrt.kbhit():
+    try:
+        while time.monotonic() < deadline and not stop.is_set():
+            if (line := reader.poll()) is not None:
+                return line
             time.sleep(0.02)
-            continue
-        char = msvcrt.getwch()
-        if char in "\r\n":
-            return text
-        if char == "\x03":  # Ctrl+C
-            return None
-        if char in "\x00\xe0":  # arrow and function keys come in pairs
-            msvcrt.getwch()
-        elif char == "\b":
-            if text:
-                text = text[:-1]
-                print("\b \b", end="", flush=True)
-        elif char.isprintable():
-            text += char
-            print(char, end="", flush=True)
+    except KeyboardInterrupt:
+        pass
     return None
 
 
