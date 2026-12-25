@@ -8,6 +8,7 @@ import numpy as np
 import sounddevice as sd
 
 from ..errors import AgentError
+from ..paths import command
 
 RATE = 16_000
 FRAME = 1280  # 80 ms, what the wake word model expects
@@ -74,7 +75,7 @@ def _works(index: int, kind: str) -> bool:
 def find_device(wanted: Optional[str], kind: str) -> int:
     """Finds a device by number or part of its name; None means the Windows default."""
     noun, setting = ("microphone", "AUDIO_INPUT") if kind == "input" else ("speaker", "AUDIO_OUTPUT")
-    hint = f"Run 'python main.py --list-audio' and set {setting} in .env."
+    hint = f"Choose another one in the settings, or run '{command('--list-audio')}' and set {setting} in .env."
     devices = [d for d in sd.query_devices() if _channels(d, kind)]
     if not devices:
         advice = "Plug one in, or turn it on in Windows Settings > System > Sound."

@@ -1,5 +1,8 @@
 # Voice
 
+In the installed app, the first-run setup downloads the voice files and the window uses voice by itself. The commands below are
+for running from source; with the installed app, use `EchoConsole.exe` instead of `python main.py`.
+
 ## Start
 
 ```powershell

@@ -141,11 +141,12 @@ class Orb(QWidget):
         painter.drawEllipse(center, radius, radius)
 
 
-def tray_icon(state: str, muted: bool = False) -> QIcon:
-    pixmap = QPixmap(64, 64)
+def tray_icon(state: str, muted: bool = False, size: int = 64) -> QIcon:
+    pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.scale(size / 64, size / 64)
     tone = STATE_COLORS[state]
     painter.setPen(QPen(color(tone, 0.8), 5))
     painter.drawEllipse(5, 5, 54, 54)

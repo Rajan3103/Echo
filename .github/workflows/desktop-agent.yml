@@ -1,0 +1,73 @@
+name: Desktop agent
+
+on:
+  push:
+    branches: [master]
+    paths: ["desktop_agent/**", ".github/workflows/desktop-agent.yml"]
+  pull_request:
+    paths: ["desktop_agent/**", ".github/workflows/desktop-agent.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: desktop_agent
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: desktop_agent/constraints.txt
+      - run: python -m pip install -r requirements-dev.txt -c constraints.txt
+      - name: Voice models, so the speech tests run too
+        uses: actions/cache@v6
+        with:
+          path: desktop_agent/models
+          key: voice-models-${{ hashFiles('desktop_agent/agent/voice/setup.py', 'desktop_agent/agent/config.py') }}
+      - run: python main.py --setup-voice
+      - run: python -m pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+  installer:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: desktop_agent/constraints.txt
+      - run: python -m pip install -r requirements-build.txt -c constraints.txt
+      - name: Build
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+          .\installer\build.ps1
+      - uses: actions/cache@v6
+        with:
+          path: desktop_agent/models
+          key: voice-models-${{ hashFiles('desktop_agent/agent/voice/setup.py', 'desktop_agent/agent/config.py') }}
+      - name: Install, run, update and uninstall it
+        shell: powershell
+        run: .\installer\test_installer.ps1 -Setup (Get-Item dist\EchoSetup-*.exe).FullName -Models "$PWD\models"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EchoSetup
+          path: desktop_agent/dist/EchoSetup-*.exe
+          if-no-files-found: error
+          retention-days: 30

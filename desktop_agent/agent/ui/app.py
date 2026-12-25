@@ -2,6 +2,7 @@
 import ctypes
 import signal
 import sys
+import time
 
 import win32api
 import win32event
@@ -15,11 +16,13 @@ from ..assembly import create_agent
 from ..config import Settings
 from ..emergency import start_hotkey
 from ..errors import AgentError
+from ..paths import ENV, FROZEN
 from ..services import create_services
 from .orb import tray_icon
 from .session import Event, Session
 from .settings import SettingsDialog
 from .theme import STYLE
+from .welcome import SetupWizard
 from .window import EchoWindow
 
 
@@ -92,7 +95,15 @@ def _already_running() -> bool:
     return win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS
 
 
-def run(*, dry_run: bool = False, use_ai: bool = True) -> int:
+def _wait_for_tray() -> None:
+    """Right after signing in, the taskbar may not be there yet."""
+    for _ in range(60):
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        time.sleep(0.5)
+
+
+def run(*, dry_run: bool = False, use_ai: bool = True, setup: bool = False, hidden: bool = False) -> int:
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Echo.DesktopAgent")
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Echo")
@@ -103,10 +114,14 @@ def run(*, dry_run: bool = False, use_ai: bool = True) -> int:
         return 1
     try:
         settings = Settings.load()
+        if setup or (FROZEN and not ENV.exists()):
+            wizard = SetupWizard(settings)
+            wizard.exec()  # closing it is fine: Echo starts, and offers it again the next time
+            settings = wizard.settings
         services, connections = create_services()
         agent = create_agent(settings, None, services, use_ai=use_ai, dry_run=dry_run)
     except AgentError as e:
-        QMessageBox.critical(None, "Echo", f"{e}\n\nCorrect desktop_agent\\.env and start Echo again.")
+        QMessageBox.critical(None, "Echo", f"{e}\n\nCorrect {ENV} and start Echo again.")
         return 1
 
     bridge = Bridge()
@@ -124,11 +139,14 @@ def run(*, dry_run: bool = False, use_ai: bool = True) -> int:
         dialogs[0].raise_()
         dialogs[0].activateWindow()
 
+    if hidden:
+        _wait_for_tray()
     tray = Tray(session, window, open_settings, app.quit)
     window.settings_wanted.connect(open_settings)
     if QSystemTrayIcon.isSystemTrayAvailable():
         tray.show()
     else:
+        hidden = False
         window.hidden_by_user.connect(app.quit)  # or there would be no way back
 
     def on_event(event: Event) -> None:
@@ -143,6 +161,10 @@ def run(*, dry_run: bool = False, use_ai: bool = True) -> int:
         window.handle(Event("notice", f"{e} Set EMERGENCY_STOP_HOTKEY in .env to another one."))
     signal.signal(signal.SIGINT, lambda *_: app.quit())  # Ctrl+C in the console
     app.aboutToQuit.connect(session.close)
-    window.show()
+    if hidden:
+        tray.showMessage("Echo", "Echo has started and may be listening. Click this icon to open it.",
+                         tray.MessageIcon.NoIcon, 4000)
+    else:
+        window.show()
     session.start()
     return app.exec()

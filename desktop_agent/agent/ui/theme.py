@@ -43,6 +43,8 @@ QPushButton#icon {{ font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; back
 QPushButton#icon:hover, QPushButton#icon:focus {{ color: {BLUE}; background: rgba(56,189,248,30); }}
 QFrame#confirm {{ background: rgba(251,191,36,20); border: 1px solid {AMBER}; border-radius: 12px; }}
 QFrame#confirm QLabel#confirmTitle {{ color: {AMBER}; font-weight: 600; }}
+QProgressBar {{ background: #131a2c; border: 1px solid #293349; border-radius: 6px; max-height: 10px; }}
+QProgressBar::chunk {{ background: {BLUE}; border-radius: 5px; }}
 QTabWidget::pane {{ border: 1px solid #1e293b; border-radius: 10px; }}
 QTabBar::tab {{ padding: 8px 14px; color: {MUTED}; border-bottom: 2px solid transparent; }}
 QTabBar::tab:selected {{ color: {BLUE}; border-bottom-color: {BLUE}; }}

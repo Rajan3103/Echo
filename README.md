@@ -9,6 +9,11 @@ Echo AI is a modular, scalable, and enterprise-grade Personal AI Operating Syste
 *   **Databases**: PostgreSQL (Relational), Redis (Caching/Messaging), ChromaDB (Vector Search)
 *   **AI Integration**: Gemini, OpenAI, Ollama
 
+## Desktop agent
+
+[desktop_agent/](desktop_agent/README.md) is a separate Windows app with its own installer. It controls the laptop by voice or
+typing, and needs none of the services below.
+
 ## Prerequisites
 
 *   Docker and Docker Compose

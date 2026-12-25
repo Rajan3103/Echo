@@ -3,13 +3,12 @@ import os
 import threading
 from typing import Any, Callable, Mapping, Optional
 
-import httpx
 from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QLabel, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QTabWidget, QVBoxLayout, QWidget)
 
-from .. import settings_file
+from .. import autostart, ollama, paths, settings_file
 from ..config import Settings
 from ..errors import AgentError
 from ..gate import Risk
@@ -58,11 +57,7 @@ def windows_voices() -> list[str]:
 
 
 def ollama_models(url: str) -> list[str]:
-    try:
-        models = httpx.get(f"{url.rstrip('/')}/api/tags", timeout=3).json()["models"]
-        return sorted(str(m["name"]) for m in models)
-    except Exception:
-        return []
+    return ollama.models(url) or []
 
 
 def voice_download_needed(settings: Settings) -> bool:
@@ -81,6 +76,37 @@ def permission_changes(choices: Mapping[str, str]) -> dict[str, str]:
             "blocked_tools": ",".join(sorted(n for n, choice in choices.items() if choice == _OFF))}
 
 
+class PermissionList(QScrollArea):
+    """One row per tool."""
+
+    def __init__(self, settings: Settings, environ: Mapping[str, str] = os.environ):
+        super().__init__(widgetResizable=True)
+        self.boxes: dict[str, QComboBox] = {}
+        rows = QWidget()
+        form = QFormLayout(rows)
+        form.setContentsMargins(0, 0, 8, 0)
+        for tool in TOOLS.values():
+            box = Choice()
+            box.addItems([_ALLOW, _ASK, _OFF] if tool.risk is Risk.LOW else [_ASK, _OFF])
+            if tool.name in settings.blocked_tools:
+                box.setCurrentText(_OFF)
+            elif tool.name in settings.ask_first_tools:
+                box.setCurrentText(_ASK)
+            box.setEnabled(not {"ASK_FIRST_TOOLS", "BLOCKED_TOOLS"} & set(environ))
+            label = QLabel(tool.name.replace("_", " ").capitalize())
+            label.setToolTip(tool.description)
+            box.setAccessibleName(label.text())
+            self.boxes[tool.name] = box
+            form.addRow(label, box)
+        self.setWidget(rows)
+        self._before = {"ask_first_tools": ",".join(sorted(settings.ask_first_tools)),
+                        "blocked_tools": ",".join(sorted(settings.blocked_tools))}
+
+    def changes(self) -> dict[str, str]:
+        now = permission_changes({name: box.currentText() for name, box in self.boxes.items()})
+        return {name: value for name, value in now.items() if value != self._before[name]}
+
+
 class SettingsDialog(QDialog):
     _found_models = Signal(list)
 
@@ -91,7 +117,6 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self._settings, self._on_saved, self._save_file, self._environ = settings, on_saved, save, environ
         self._fields: dict[str, tuple[QWidget, Callable[[], str], str]] = {}  # setting -> widget, reader, value at start
-        self.permissions: dict[str, QComboBox] = {}
         self.setWindowTitle("Echo settings")
         self.setStyleSheet(STYLE)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
@@ -217,7 +242,7 @@ class SettingsDialog(QDialog):
         self._register("openai_api_key", self.key, lambda: self.key.text().strip())
         form.addRow("OpenAI API key", self.key)
         form.addRow("", self._hint("With OpenAI, your requests and the tool results, such as window titles and file names, "
-                                   "are sent to OpenAI. The key is stored unencrypted in desktop_agent\\.env."))
+                                   f"are sent to OpenAI. The key is stored unencrypted in {paths.ENV}."))
         return page
 
     def _permissions_tab(self) -> QWidget:
@@ -225,27 +250,16 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.addWidget(self._check("dry_run", "Dry run: only show what would happen"))
+        self.autostart = QCheckBox("Start Echo when I sign in to Windows", enabled=autostart.available(),
+                                   checked=autostart.available() and autostart.enabled())
+        if not autostart.available():
+            self.autostart.setToolTip("Only in the installed app")
+        layout.addWidget(self.autostart)
         layout.addWidget(self._hint("Tools without 'Allow' always need your confirmation, such as sending email, deleting, typing and "
                                     "shutdown. They can only be turned off."))
-        rows = QWidget()
-        form = QFormLayout(rows)
-        form.setContentsMargins(0, 0, 8, 0)
-        for tool in TOOLS.values():
-            box = Choice()
-            box.addItems([_ALLOW, _ASK, _OFF] if tool.risk is Risk.LOW else [_ASK, _OFF])
-            if tool.name in self._settings.blocked_tools:
-                box.setCurrentText(_OFF)
-            elif tool.name in self._settings.ask_first_tools:
-                box.setCurrentText(_ASK)
-            box.setEnabled(not {"ASK_FIRST_TOOLS", "BLOCKED_TOOLS"} & set(self._environ))
-            label = QLabel(tool.name.replace("_", " ").capitalize())
-            label.setToolTip(tool.description)
-            box.setAccessibleName(label.text())
-            self.permissions[tool.name] = box
-            form.addRow(label, box)
-        scroll = QScrollArea(widgetResizable=True)
-        scroll.setWidget(rows)
-        layout.addWidget(scroll)
+        self.permission_list = PermissionList(self._settings, self._environ)
+        self.permissions = self.permission_list.boxes
+        layout.addWidget(self.permission_list)
         return page
 
     # --- Ollama's models, looked up in the background ---
@@ -275,13 +289,17 @@ class SettingsDialog(QDialog):
     def changes(self) -> dict[str, str]:
         changed: dict[str, Any] = {name: read() for name, (widget, read, before) in self._fields.items()
                                    if read() != before and widget.isEnabled()}
-        before = {"ask_first_tools": ",".join(sorted(self._settings.ask_first_tools)),
-                  "blocked_tools": ",".join(sorted(self._settings.blocked_tools))}
-        now = permission_changes({name: box.currentText() for name, box in self.permissions.items()})
-        return changed | {name: value for name, value in now.items() if value != before[name]}
+        return changed | self.permission_list.changes()
 
     def save(self) -> None:
         changes = self.changes()
+        try:
+            if autostart.available() and self.autostart.isChecked() != autostart.enabled():
+                autostart.set_enabled(self.autostart.isChecked())
+        except AgentError as e:
+            self._error.setText(str(e))
+            self._error.show()
+            return
         if not changes:
             self.accept()
             return

@@ -3,7 +3,7 @@ import sys
 from contextlib import contextmanager
 from typing import Callable, Iterator, Optional
 
-from .. import text_mode
+from .. import paths, text_mode
 from ..action_log import DEFAULT_PATH, ActionLog
 from ..brain import Brain
 from ..config import Settings
@@ -42,7 +42,7 @@ def open_voice(agent: Agent, settings: Settings, respond: Callable[[str], str], 
     """Opens the microphone and loads the models. Raises AgentError if voice can't work at all."""
     if missing := setup.missing(settings):
         raise AgentError(f"Voice models are missing ({', '.join(p.name for p in missing)}). "
-                         "Download them once with: python main.py --setup-voice")
+                         f"Download them in the settings (Save asks), or with: {paths.command('--setup-voice')}")
     mic = Microphone(settings.audio_input)  # first, because nothing works without it
     voice_log = ActionLog(DEFAULT_PATH.with_name("voice.jsonl"))
     push_to_talk = None

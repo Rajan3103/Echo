@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import httpx
 
 from .errors import AgentError
+from .paths import command
 from .vault import Vault
 
 SIGN_IN_SECONDS = 300
@@ -171,7 +172,7 @@ class Account:
             saved = self._vault.get(self.provider.name)
             if not saved:
                 raise NotSetUp(f"{self.provider.title} isn't set up. Connect it in Settings > Connections, or with: "
-                               f"python main.py --connect {self.provider.name}")
+                               f"{command('--connect ' + self.provider.name)}")
             if scope and scope not in saved.get("scopes", []):
                 raise NotSetUp(f"{self.provider.title} is connected, but you didn't allow this part of it. "
                                "Connect it again and tick every box.")

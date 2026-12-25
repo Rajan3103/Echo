@@ -7,10 +7,9 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from . import paths
 from .errors import AgentError
 from .safety import SHELL_PROCESSES, normalise_url
-
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "apps.json"
 
 
 def _key(name: str) -> str:
@@ -71,7 +70,8 @@ class AppCatalog:
                 self._by_name[_key(name)] = app
 
     @classmethod
-    def load(cls, path: Path = DEFAULT_PATH) -> "AppCatalog":
+    def load(cls, path: Optional[Path] = None) -> "AppCatalog":
+        path = path or paths.apps_file()
         data = json.loads(path.read_text(encoding="utf-8"))
         return cls([App(**entry) for entry in data["apps"]], data.get("websites", {}))
 

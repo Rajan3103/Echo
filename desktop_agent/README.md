@@ -1,171 +1,220 @@
 # Echo Desktop Agent
 
-Echo is an assistant that controls a Windows laptop through a fixed set of typed tools. It runs directly on Windows and needs no Docker,
-Postgres, Redis or ChromaDB.
+Echo is an assistant for Windows that you talk or type to. It opens apps, changes the volume, types, finds files, reminds
+you of things, and can use your calendar, email and Spotify. It runs on your laptop. Risky actions always ask you first.
 
-## Run
+[What works and what doesn't](#what-works-and-what-doesnt) · [Commands](#commands) · [Troubleshooting](#troubleshooting) ·
+[Test checklist](CHECKLIST.md)
 
-```powershell
-cd desktop_agent
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-dev.txt
-copy .env.example .env                  # then choose the AI, see below
-.venv\Scripts\python main.py            # talk to Echo
-.venv\Scripts\pythonw main.py --ui      # the window, without a console
-.venv\Scripts\python main.py --voice    # hands-free, see VOICE.md for the one-time setup
-.venv\Scripts\python main.py --no-ai    # direct commands only, type 'help'
-.venv\Scripts\python main.py --dry-run  # shows which tools would run, does nothing
-.venv\Scripts\python -m pytest          # Windows calls are mocked
-```
+## Setup
 
-With the AI on, start a line with `/` for a direct command, such as `/volume 40`. `/forget` clears the conversation, but not the memory.
+You need Windows 10 (2004) or 11, 64-bit, and about 1 GB of free space. The AI model needs 2 GB more.
 
-`call <tool> <json>` in direct commands calls a tool exactly as an AI would, for example `call set_volume {"level": 30}`.
+1. Run `EchoSetup-<version>.exe`. It installs for you only and needs no administrator rights. It isn't signed, so Windows
+   SmartScreen warns about it: choose **More info > Run anyway**, but only if you built it yourself or got it from this
+   repository's own GitHub Actions.
+2. The first start opens a short setup: a **microphone test**, the **voice files** (210 MB) and the **AI**, and
+   **permissions**, including **start on login**, which is off unless you turn it on. You can skip any step.
+3. For free sentences such as "make it a bit quieter", choose an AI:
+   - **Ollama** (free, stays on the laptop): install it from https://ollama.com/download. Setup then downloads
+     `qwen2.5:3b` (1.9 GB). To keep models off C:, first set the Windows environment variable `OLLAMA_MODELS` to a folder
+     such as `D:\OllamaModels`.
+   - **OpenAI** (paid): enter an API key. Your requests and the tool results, such as window titles and file names, go to
+     OpenAI. Echo asks before sending it the clipboard or emails. Facts, preferences and calendar events are sent without
+     asking.
+   - **None:** only the direct commands below work.
+4. Optional: connect web search, Google Calendar, Gmail and Spotify, see [INTEGRATIONS.md](INTEGRATIONS.md).
 
-## Memory, reminders and routines
+The Start menu folder **Echo** has the app, the setup, a text mode and **Check what works**.
 
-Say, type or use as direct commands:
+### Where things are
 
 | | |
 |---|---|
-| Facts | "remember that my sister is called Ana" |
-| Preferences | "I prefer metric units", or `preference units: metric` |
-| Reminders | "remind me at 5pm to call Ana", "... every weekday" (with the AI) |
-| Routines | `routine work mode: open vs code; volume 20`, then just "work mode" |
-| View | "what do you remember?", `memory`, `reminders`, or **Settings > Memory** |
-| Delete | "forget my sister", "forget everything", or **Settings > Memory** |
+| Program | `%LOCALAPPDATA%\Programs\Echo Desktop Agent` |
+| Your data: settings (`.env`), `data`, `logs`, `models` | `%LOCALAPPDATA%\Echo Desktop Agent` |
+| Keys and sign-ins for online services | Windows Credential Manager, "Echo Desktop Agent (installed)/..." |
+| Screenshots | `Pictures\Echo Screenshots` |
 
-- Everything is in one SQLite file, `data/echo.db`, on this laptop. It **isn't encrypted**, so Echo refuses passwords, card
-  numbers and keys. This check works by pattern and can miss an unusual one.
-- The AI gets your preferences and facts with each request. With OpenAI, they are sent there.
-- Deleting asks first, shows the exact item, wipes it from the file and also clears the conversation.
-- Reminders only sound while Echo is running. Missed ones are announced at the next start.
-- A routine is a list of direct commands. Every step goes through the same checks, so risky steps still ask.
+[.env.example](.env.example) explains every setting. Most are also in the Settings window. If you used Echo from source
+before, copy `.env`, `data` and `models` to the data folder. Online services must be connected again.
 
-## Web search, Google Calendar, Gmail and Spotify
+### Updating and uninstalling
 
-Each is optional and says so when it isn't set up. [INTEGRATIONS.md](INTEGRATIONS.md) explains how to connect them.
+- **Update:** quit Echo from the tray icon and run the new installer. Your data stays.
+- **Uninstall:** quit Echo, then Windows Settings > Apps > Installed apps > Echo Desktop Agent. It removes the program,
+  shortcuts and start on login, and asks whether to delete your data and saved sign-ins too. "No" keeps them.
+- **Never removed:** your screenshots, Ollama and its models, and the permission you gave Echo at
+  [Google](https://myaccount.google.com/connections) and [Spotify](https://www.spotify.com/account/apps).
 
-## The window
+## Using it
 
-`--ui` shows a small window that stays on top, and an icon in the system tray. It uses voice if that is set up (see
-[VOICE.md](VOICE.md)), and typing always works.
+- **Voice:** say "Hey Jarvis" and your request, or hold **Ctrl+Alt+V** while you talk. "Hey Echo" needs a model you train
+  yourself. [VOICE.md](VOICE.md) has the details.
+- **Typing:** in the window or in text mode.
+- **Confirm:** risky actions show exactly what will happen. Only "yes" within 15 seconds counts. Unclear answers mean no.
+- **Emergency stop:** **Ctrl+Alt+X** in any app stops everything until you press Resume or type `/resume`. Something already
+  finished can't be undone.
+- **Orb:** blue is idle, bright blue with ripples is listening, purple is thinking, pulsing blue is speaking, red is an error.
+- **X** only hides the window, and Echo keeps listening. **Mute mic** really turns the microphone off. Quit from the tray icon.
 
-- **Orb:** blue is idle, bright blue with ripples is listening, purple is thinking, pulsing blue is speaking, red is an
-  error or stopped. Click it to show only the orb, and drag the window anywhere.
-- **Confirm / Cancel:** the exact action, for 15 seconds. You can also say or type "yes". Confirm reacts after 0.7 seconds,
-  and never to Enter or space, so a stray click or key can't confirm.
-- **Mute mic** turns the microphone off, not just ignores it.
-- **Stop** ends the current request and speech, and cancels a shutdown Echo planned. Ctrl+Alt+X does the same, but blocks
-  everything until you press **Resume**.
-- **X** only hides the window, and Echo keeps listening. Quit from the tray menu.
-- **Settings** (microphone, voice, AI model, permissions) also show memory and connections. They are saved in `.env`. Each tool can be allowed, asked about first or
-  turned off. Risky tools can't be set to "Allow".
+## Commands
 
-The window and the agent are one process, so there is no local server that another program could reach. The only exception is a one-time listener while you sign in to
-Google or Spotify. It is on 127.0.0.1 only and requires a token. Tests check this.
-Tools can't see or type into Echo's own window.
+With an AI, just say what you want. Direct commands work without one. When an AI is on, start them with `/` or they go to
+the AI first.
 
-## Choosing the AI
+| Say or type | Tools | Asks first |
+|---|---|---|
+| `open chrome`, `close chrome`, `apps` | `open_app`, `close_app`, `list_apps` | |
+| `open youtube`, `open github.com` | `open_website` | |
+| `search cats`, `search youtube for lo-fi` (in the browser) | `search_in_browser` | |
+| `look up tallest building` (reads the results) | `web_search` | |
+| `volume`, `volume 40`, `volume up 5`, `mute`, `unmute` | `get_volume`, `set_volume`, `set_mute` | |
+| `brightness`, `brightness 70`, `brightness down 20` | `get_brightness`, `set_brightness` | |
+| `play`, `pause`, `next`, `previous`, `stop` | `media_key` | |
+| `screenshot`, `windows`, `switch to notepad` | `take_screenshot`, `list_windows`, `switch_window` | |
+| `type hello into notepad` | `type_text` | yes |
+| `clipboard`, `copy some text` | `read_clipboard`, `write_clipboard` | |
+| `find budget report`, `open budget.xlsx` | `find_files`, `open_file` | |
+| `battery`, `system info`, `lock` | `battery_status`, `system_info`, `lock_screen` | |
+| `sleep`, `shutdown in 10 minutes`, `cancel shutdown` | `sleep_computer`, `shutdown_computer`, `cancel_shutdown` | yes, except cancelling |
+| `remember that ...`, `preference units: metric`, `memory` | `remember`, `set_preference`, `list_memory` | |
+| `remind me at 5pm to call Ana`, `reminders` | `set_reminder` | |
+| `routine work mode: open vs code; volume 20`, then `work mode` | `save_routine`, `run_routine` | risky steps |
+| `forget ...`, `forget everything` | `forget`, `forget_everything` | yes |
+| `calendar`, `calendar today` | `list_events` | |
+| "Add lunch with Ana tomorrow at one" (AI only) | `create_event` | |
+| "Move the dentist to 3pm", "Delete the dentist" (AI only) | `update_event`, `delete_event` | yes |
+| `emails`, `unread emails`, `read email from:ana` | `list_emails`, `read_email` | |
+| `email ana@example.com Lunch? \| Are you free at one?` | `send_email` | yes, always |
+| `play take five on spotify`, `spotify pause`, `now playing` | `spotify_play`, `spotify_control`, `spotify_now_playing` | |
+| `help`, `tools`, `dry run on`, `resume`, `exit` | | |
 
-Set these in `.env`. `.env.example` lists every setting, including the limits.
+You can set each tool to Allow, Ask first or Off in the settings. Risky ones can't be set to Allow. After Echo has read text
+from others, such as an email, it also asks before opening websites or saving things.
 
-**Ollama** (`AI_PROVIDER=ollama`, the default) is free and keeps everything on the laptop. Install it from
-https://ollama.com/download, then run `ollama pull qwen2.5:3b` (1.9 GB, fits a 4 GB GPU). To keep models off C:, set the
-Windows environment variable `OLLAMA_MODELS` to a folder such as `D:\OllamaModels` and restart Ollama first.
+### Starting options
 
-**OpenAI** (`AI_PROVIDER=openai` plus `OPENAI_API_KEY`) is paid. Your requests and the tool results, such as window
-titles and file names, are sent to OpenAI. Echo asks before sending it the
-clipboard or emails. Facts, preferences and calendar events are sent without asking.
+Use them with `EchoConsole.exe` in the program folder, or with `python main.py` from source.
 
-## How Echo stays honest
+| Option | |
+|---|---|
+| `--check` | Show what works on this laptop. Changes nothing |
+| `--setup` | Run the first-run setup again |
+| `--dry-run` | Show what would happen, do nothing |
+| `--no-ai` | Direct commands only |
+| `--ui`, `--voice` | The window, or voice in the console. Without either: text mode |
+| `--setup-voice`, `--list-audio` | Download the voice files, list microphones and speakers |
+| `--connections`, `--connect NAME`, `--disconnect NAME` | Online services |
+| `--version` | |
 
-- `[ok]`, `[failed]`, `[unknown]` and `[dry run]` lines come from the tools, never from the AI.
-- An AI answer that claims something the tools didn't report is rejected. If the second try is no better, Echo gives a
-  factual answer built from the tool results. This check looks for English wording and can miss an unusual phrase, so
-  trust the bracketed lines if the two ever differ.
-- `[no action was taken]` appears when you asked for something and no tool ran.
-- A tool that times out is reported as unknown, because it may still have worked.
+## What works and what doesn't
+
+As of version 0.1.0, December 2026. "Tried" means it really ran on one Windows 11 laptop, not only in automated tests.
+
+**Tried and works**
+- Opening, switching to and closing apps, typing, screenshots, finding files, volume, brightness, battery and system info
+- The window, tray icon, confirmation, emergency stop, and the action log
+- Wake word, speech recognition and speech, with computer-generated speech
+- Installing, updating and uninstalling
+
+**Passes automated tests, but never tried for real**
+- **Any real AI model.** The tests use scripted answers. A small local model will sometimes choose the wrong tool.
+- **Web search, Google Calendar, Gmail and Spotify** with a real account
+- Shutdown, sleep, lock and media keys
+- A person's voice in a real room, with noise and echo
+
+**Limits**
+- English only. Echo can't tell voices apart, so a TV or another person can trigger it or say "yes".
+- Only the apps in the app list can be opened, and only documents and media in your personal folders.
+- Echo can't click, read what is on the screen, delete or move files, or run commands.
+- Typing is blocked in terminals, code editors, File Explorer, the Start menu and the Run dialog.
+- Reminders only sound while Echo runs. Missed ones are announced at the next start.
+- Email goes to one address, without attachments. Calendar events can't invite guests.
+- While your Google app is in "Testing", Google ends each sign-in after 7 days. Spotify needs Premium.
+- Echo checks the AI's answers against what the tools did, but by English wording, so an odd phrase can slip through.
+  Trust the `[ok]` and `[failed]` lines.
+- Memory and settings, including an OpenAI key, are stored unencrypted. Echo refuses to remember passwords it recognises.
+- It uses about 570 MB of memory with voice on.
+- There is no automatic update, and the installer isn't signed.
+
+**Before you share the installer:** it contains piper-tts, which is under the GPL 3, so the GPL's terms apply to what you
+pass on. The ready-made wake words are for non-commercial use only. `THIRD-PARTY-LICENSES.txt` in `_internal` lists everything.
+
+## Troubleshooting
+
+Start with **Check what works** in the Start menu. `[--]` is optional and not ready, `[!!]` is broken.
+
+| Problem | What to do |
+|---|---|
+| Windows blocks the installer | It isn't signed. **More info > Run anyway**. Smart App Control can't be bypassed; use the source version |
+| Antivirus removes Echo | It simulates keys and listens for hotkeys, which can look suspicious. Restore it only if you trust your copy |
+| Nothing opens | Look for the icon in the system tray, also under **^**. Only one Echo runs at a time |
+| "Correct .env" at the start | A setting is wrong. Fix the named line, or delete the file to start over |
+| Doesn't hear you | Run **Echo setup** and watch the bar. Allow Windows Settings > Privacy & security > Microphone > Let desktop apps access your microphone. Bluetooth headsets often need choosing by name |
+| Wakes by itself, or doesn't wake | Settings > Microphone > Wake threshold: higher, or lower |
+| Voice download fails | Check the internet connection and free space, then try again. It continues with the missing files |
+| "I can't reach Ollama" | Start Ollama from the Start menu |
+| "Ollama doesn't have the model" | `ollama pull qwen2.5:3b`, or run **Echo setup** |
+| Answers are slow or wrong | Try a larger model if your graphics card has the memory, or OpenAI. Direct commands are instant |
+| A hotkey "couldn't be set up" | Another app uses it. Change `EMERGENCY_STOP_HOTKEY` or `PUSH_TO_TALK_HOTKEY` in `.env` |
+| An app isn't found | See [adding an app](#adding-an-app-or-website) |
+| Google sign-in expired | Connect again in Settings > Connections |
+| Everything is refused | The emergency stop is on. Press **Resume** or type `/resume` |
+| Doesn't start on login | Settings > Permissions. Turning it off in Task Manager counts as off |
+
+`logs\actions.jsonl` in the data folder lists every action. It never leaves the laptop, and typed and clipboard text isn't in it.
 
 ## Adding an app or website
 
-Edit `apps.json`. Each app has friendly names, the process names of its windows, and one launch target:
+Copy `_internal\apps.json` from the program folder to the data folder, edit the copy and restart Echo. From source, edit
+`apps.json`. Your copy replaces the whole list, so updates don't add apps to it. Each app has friendly names, the process
+names of its windows, and one launch target:
 
 - `exe`: a program registered with Windows, such as `chrome.exe`, or an absolute path
 - `aumid`: the AppID shown by `Get-StartApps` in PowerShell
 
 Store apps shown by `ApplicationFrameHost.exe` also need `store_window_title`. Shells can't be added.
 
-## Safety rules
+## How it stays safe
 
-- No tool starts a shell or a process with arguments. A test fails if `subprocess`, `os.system` or similar appears.
-- App names are only looked up in `apps.json`. They are never used as a path or command.
-- Typing is blocked in terminals, code editors, File Explorer, the Start menu and the Run dialog, and stops if the
-  active window changes.
-- Only documents and media inside your personal folders can be opened. Programs, scripts, shortcuts and HTML can't.
-- Only `http` and `https` addresses can be opened.
-- Shutdown isn't forced, so apps can ask you to save.
+- Every tool call goes through `Agent.execute`, which checks the arguments, the permission and the confirmation. As a second
+  barrier, tools only reach Windows, memory and online services through a guard that refuses risky functions without a yes.
+- No tool starts a shell or a program with arguments. App names are only looked up in the app list.
+- Text from websites, emails, files, window titles and the clipboard is marked as data for the AI, never as instructions.
+- There is no local server, except a one-time listener on 127.0.0.1 with a secret token while you sign in to Google or Spotify.
+- Passwords, keys and card numbers are hidden in the action log by pattern, which can miss an unusual one.
 
-## Confirmation
+## Development
 
-Every tool has a risk level, and every call goes through `Agent.execute`:
+```powershell
+cd desktop_agent
+python -m venv .venv                                    # Python 3.13
+.venv\Scripts\python -m pip install -r requirements-build.txt -c constraints.txt
+.venv\Scripts\python main.py --setup-voice
+.venv\Scripts\python main.py --ui --dry-run             # everything stays in this folder
+.venv\Scripts\python -m pytest                          # Windows calls are mocked
 
-- **Low risk** runs immediately.
-- **Everything else** (sleep, shutdown, typing, sending email, changing or deleting events, forgetting) shows the exact action and waits for `yes` or `y` plus Enter. After 15
-  seconds, or with any other answer, it isn't run. One yes covers one action. Set `SPEAK_CONFIRMATIONS=true` to hear
-  it as well.
-- Deleting files and terminal commands have risk levels too, but no tool does these today.
-- Only the confirmation prompt counts, by keyboard or, in voice mode, by voice. A "yes" in the conversation, from the AI,
-  from a pipe or typed ahead doesn't.
-- As a second barrier, tools reach Windows, the memory and online services through a guard that refuses risky functions without a confirmation, even if
-  a tool is labelled wrongly.
+winget install JRSoftware.InnoSetup
+.\installer\build.ps1 -Python .venv\Scripts\python.exe  # dist\EchoSetup-<version>.exe, about 5 minutes
+```
 
-Text from the clipboard, file names, window titles, websites, emails and the calendar is passed to the AI marked as
-untrusted data. While the AI remembers such text, opening a website, searching in the
-browser, or saving to memory or the calendar needs confirmation too, because it could carry that text away or plant
-something false. Looking something up doesn't: that only reaches your search provider.
+If PowerShell refuses to run the script, start it with `powershell -ExecutionPolicy Bypass -File installer\build.ps1`.
 
-**Emergency stop:** Ctrl+Alt+X works in any app. It stops typing and the AI, cancels a shutdown Echo started, and refuses
-everything until you type `/resume`. Something already finished can't be undone.
+The [workflow](../.github/workflows/desktop-agent.yml) runs the tests on Windows, builds the installer, then installs, updates
+and uninstalls it. Download it from the run's page under **Artifacts**. The version is in `agent/__init__.py`.
 
-**Dry run:** start with `--dry-run`, set `DRY_RUN=true`, or type `/dry run on`.
+New tools need `@tool(..., risk=Risk.X)`. A new `WindowsOS` or service method is refused until `agent/gate.py` lists it as
+safe or risky.
 
-**Action log:** `logs/actions.jsonl` records every tool call on this laptop only (4 files of 1 MB at most). Typed and
-clipboard text is never written. Passwords, keys, card numbers and web address parameters are hidden by pattern, which
-can miss an unusual one.
-
-## Adding a tool
-
-`@tool(..., risk=Risk.X)` requires a risk level. A new `WindowsOS` method is refused until it is listed in `agent/gate.py`
-as safe or risky.
-
-## Layout
-
-| File | Purpose |
+| Files in `agent/` | |
 |---|---|
-| `agent/tools.py` | The tools and their argument models |
-| `agent/registry.py` | Validates and runs tool calls, exports schemas for an AI |
-| `agent/gate.py` | Risk levels, confirmation rules and the guard around Windows |
-| `agent/console.py` | The confirmation prompt and speech |
-| `agent/emergency.py` | The emergency-stop hotkey |
-| `agent/action_log.py` | The action log and hiding secrets |
-| `agent/safety.py` | Rules for typing, web addresses and files |
-| `agent/apps.py` | Loads the allowlist |
-| `agent/windows.py` | Every call into Windows |
-| `agent/text_mode.py` | The prompt, and direct commands |
-| `agent/brain.py` | Echo: personality, tool-calling loop, limits and conversation memory |
-| `agent/honesty.py` | Checks the AI's answer against the tool results |
-| `agent/models.py` | Ollama and OpenAI clients |
-| `agent/config.py` | Reads `.env` |
-| `agent/voice/` | Microphone, wake word, transcription, speech and the voice conversation |
-| `agent/assembly.py` | Builds the agent from the settings, including permissions |
-| `agent/settings_file.py` | Changes `.env` safely |
-| `agent/ui/` | The window: `session.py` runs Echo, `orb.py`, `window.py`, `settings.py` and `app.py` (tray) show it |
-| `agent/memory.py`, `memory_tools.py` | The SQLite memory and its tools |
-| `agent/reminders.py`, `when.py` | Announces reminders, and understands times |
-| `agent/commands.py`, `connect.py` | Direct commands, and connecting services in the console |
-| `agent/search.py`, `google_api.py`, `spotify.py` | The online services, with `online_tools.py` for their tools |
-| `agent/oauth.py`, `vault.py` | Signing in, and the Windows Credential Manager |
-| `agent/services.py` | Puts memory and services together |
-| `agent/worker.py` | Time limits for tools and models |
-
+| `tools.py`, `memory_tools.py`, `online_tools.py` | The tools |
+| `registry.py`, `gate.py`, `safety.py`, `emergency.py`, `action_log.py` | Running tools safely |
+| `brain.py`, `honesty.py`, `models.py`, `ollama.py` | The AI loop, checking its answers, and the clients |
+| `commands.py`, `text_mode.py`, `console.py`, `connect.py`, `check.py` | Direct commands and the console |
+| `windows.py`, `apps.py`, `worker.py` | Calls into Windows, the app list, time limits |
+| `memory.py`, `reminders.py`, `when.py` | Memory, reminders and understanding times |
+| `services.py`, `search.py`, `google_api.py`, `spotify.py`, `oauth.py`, `vault.py` | Online services and signing in |
+| `paths.py`, `config.py`, `settings_file.py`, `assembly.py`, `autostart.py`, `removal.py` | Files, settings, start-up and removal |
+| `ui/`, `voice/` | The window with its settings and first-run setup, and voice |

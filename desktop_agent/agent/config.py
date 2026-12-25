@@ -1,4 +1,4 @@
-"""Settings from desktop_agent/.env. Real environment variables take precedence."""
+"""Settings from .env (see paths.py). Real environment variables take precedence."""
 import os
 from pathlib import Path
 from typing import Literal, Mapping, Optional
@@ -6,9 +6,10 @@ from typing import Literal, Mapping, Optional
 from dotenv import dotenv_values
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator, model_validator
 
+from . import paths
 from .errors import AgentError
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / ".env"
+DEFAULT_PATH = paths.ENV
 
 
 class Settings(BaseModel):

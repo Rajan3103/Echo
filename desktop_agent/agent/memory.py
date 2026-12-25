@@ -8,11 +8,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterator, Optional
 
+from . import paths
 from .action_log import _PATTERNS
 from .errors import AgentError
 from .when import describe
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "echo.db"
+DEFAULT_PATH = paths.DATA / "echo.db"
 KINDS = ("preference", "fact", "reminder", "routine")
 REPEATS = ("once", "daily", "weekdays", "weekly")
 

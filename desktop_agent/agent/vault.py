@@ -5,9 +5,11 @@ from typing import Any, Optional, Protocol
 import pywintypes
 import win32cred
 
+from . import paths
 from .errors import AgentError
 
-_PREFIX = "Echo Desktop Agent/"
+# Apart, so that uninstalling the app keeps the sign-ins of a copy you run from source
+_PREFIX = "Echo Desktop Agent (installed)/" if paths.FROZEN else "Echo Desktop Agent/"
 _NOT_FOUND = 1168
 _MAX_BYTES = 2560
 
@@ -47,3 +49,13 @@ class WindowsVault:
         except pywintypes.error as e:
             if e.winerror != _NOT_FOUND:
                 raise AgentError(f"Windows Credential Manager refused to delete it: {e.strerror}") from e
+
+    def delete_all(self) -> None:
+        try:
+            found = win32cred.CredEnumerate(_PREFIX + "*", 0)
+        except pywintypes.error as e:
+            if e.winerror == _NOT_FOUND:
+                return
+            raise AgentError(f"Windows Credential Manager can't be read: {e.strerror}") from e
+        for entry in found:
+            self.delete(entry["TargetName"].removeprefix(_PREFIX))

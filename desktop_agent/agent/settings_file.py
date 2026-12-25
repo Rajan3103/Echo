@@ -16,6 +16,7 @@ def save(changes: Mapping[str, str], path: Path = DEFAULT_PATH, environ: Mapping
         raise AgentError("Settings can't contain line breaks or other control characters.")
     draft = path.with_name(".env.new")
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             shutil.copyfile(path, draft)
         else:

@@ -6,6 +6,7 @@ import httpx
 
 from .errors import AgentError
 from .oauth import NotSetUp
+from .paths import command
 from .vault import Vault
 
 PROVIDERS = {"tavily": "Tavily", "brave": "Brave"}
@@ -41,8 +42,8 @@ class WebSearch:
     def search(self, query: str, count: int = 5) -> list[SearchResult]:
         saved = self._vault.get(self.name)
         if not saved:
-            raise NotSetUp("Web search isn't set up. Add a key in Settings > Connections, or with: python main.py "
-                           "--connect web_search. I can still show results in your browser.")
+            raise NotSetUp("Web search isn't set up. Add a key in Settings > Connections, or with: "
+                           f"{command('--connect web_search')}. I can still show results in your browser.")
         return self._search(saved["provider"], saved["key"], query, count)
 
     def _search(self, provider: str, key: str, query: str, count: int) -> list[SearchResult]:

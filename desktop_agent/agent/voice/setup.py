@@ -1,12 +1,14 @@
 """Downloads the voice models once. The only part of voice that uses the network, and it sends no audio."""
 from pathlib import Path
+from typing import Callable
 
 import httpx
 
+from .. import paths
 from ..config import Settings
 from ..errors import AgentError
 
-MODELS = Path(__file__).resolve().parent.parent.parent / "models"
+MODELS = paths.MODELS
 _WAKE_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
 _HELPERS = ("melspectrogram.onnx", "embedding_model.onnx", "silero_vad.onnx")
 READY_MADE = {"hey_jarvis": "hey_jarvis_v0.1.onnx", "alexa": "alexa_v0.1.onnx", "hey_mycroft": "hey_mycroft_v0.1.onnx"}
@@ -37,10 +39,21 @@ def missing(settings: Settings) -> list[Path]:
     return [path for path in needed if not path.exists()]
 
 
-def _download(url: str, target: Path) -> None:
+def downloaded_bytes() -> int:
+    """Everything in the models folder, including unfinished files, to show progress."""
+    total = 0
+    for file in MODELS.rglob("*"):
+        try:
+            total += file.stat().st_size if file.is_file() else 0
+        except OSError:
+            pass  # just renamed
+    return total
+
+
+def _download(url: str, target: Path, report: Callable[[str], None]) -> None:
     if target.exists():
         return
-    print(f"Downloading {target.name}")
+    report(f"Downloading {target.name}")
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_suffix(".part")
     with httpx.stream("GET", url, follow_redirects=True, timeout=60) as response:
@@ -51,18 +64,18 @@ def _download(url: str, target: Path) -> None:
     part.replace(target)  # so that a broken download never looks complete
 
 
-def download(settings: Settings) -> None:
+def download(settings: Settings, report: Callable[[str], None] = print) -> None:
     names = [*_HELPERS, *([READY_MADE[settings.wake_word]] if settings.wake_word in READY_MADE else [])]
     try:
         for name in names:
-            _download(_WAKE_URL + name, MODELS / "wake" / name)
+            _download(_WAKE_URL + name, MODELS / "wake" / name, report)
         whisper = whisper_path(settings.whisper_model)
         if not (whisper / "model.bin").exists():
-            print(f"Downloading Whisper {settings.whisper_model}")
+            report(f"Downloading Whisper {settings.whisper_model}")
             from faster_whisper import download_model
             download_model(settings.whisper_model, output_dir=str(whisper))
         if settings.tts_engine == "piper" and not piper_path(settings.piper_voice).exists():
-            print(f"Downloading Piper voice {settings.piper_voice}")
+            report(f"Downloading Piper voice {settings.piper_voice}")
             try:
                 from piper_tts.download_voices import download_voice
             except ImportError:
@@ -71,4 +84,4 @@ def download(settings: Settings) -> None:
             download_voice(settings.piper_voice, MODELS / "piper")
     except Exception as e:
         raise AgentError(f"The download failed: {type(e).__name__}: {e}") from e
-    print("Voice is ready. Start it with: python main.py --voice")
+    report("Voice is ready.")

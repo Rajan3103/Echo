@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 from urllib.parse import urlsplit
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "logs" / "actions.jsonl"
+from . import paths
+
+DEFAULT_PATH = paths.LOGS / "actions.jsonl"
 HIDDEN = "[hidden]"
 
 _WORDS = r"(?:pass(?:word|code|phrase|wd)?|pwd|pin|otp|cvv|token|secret|credentials?|api[ _-]?key|access[ _-]?key|private[ _-]?key|auth(?:orization)?|session(?:id)?|sig(?:nature)?)"

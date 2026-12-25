@@ -10,6 +10,8 @@ Connect in **Settings > Connections** in the window, or in the console:
 .venv\Scripts\python main.py --disconnect web_search
 ```
 
+(In the installed app, use `EchoConsole.exe` instead of `.venv\Scripts\python main.py`.)
+
 Menu names on these websites change now and then. The steps were checked in December 2026.
 
 ## Web search
@@ -57,7 +59,7 @@ Spotify must be open on a device before Echo can play something. The sign-in las
 ## How sign-ins are kept safe
 
 - You sign in on the official page in your own browser. Echo never sees your password.
-- Keys and sign-ins are stored in the Windows Credential Manager under "Echo Desktop Agent/", never in a file or the log.
+- Keys and sign-ins are stored in the Windows Credential Manager under "Echo Desktop Agent", never in a file or the log.
   Programs running as you can read that store.
 - While you sign in, Echo waits for the browser's answer on `127.0.0.1`, on a random port. It accepts one answer, and only
   with a random token made for that sign-in. The listener closes afterwards.

@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
+from .. import paths
 from ..errors import AgentError
 from ..memory import Memory
 from ..search import PROVIDERS
@@ -29,7 +30,7 @@ class MemoryTab(QWidget):
         self._memory, self._on_deleted = memory, on_deleted
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
-        layout.addWidget(_hint("Everything Echo remembers. It is stored unencrypted on this laptop, in desktop_agent\\data. "
+        layout.addWidget(_hint(f"Everything Echo remembers. It is stored unencrypted on this laptop, in {paths.DATA}. "
                                "With OpenAI, facts and preferences are sent along with your requests."))
         self.list = QListWidget(selectionMode=QAbstractItemView.SelectionMode.ExtendedSelection, wordWrap=True)
         self.list.setAccessibleName("Remembered things")
