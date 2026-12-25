@@ -16,7 +16,7 @@ HOSTILE = ['chrome & calc.exe', 'chrome"; shutdown /s', "$(calc)", "cmd", "power
     ("set_volume", {"level": 101}), ("set_volume", {}), ("set_volume", {"level": 1, "change": 1}),
     ("set_volume", {"level": "loud"}), ("open_app", {}), ("open_app", {"app": "chrome", "flags": "--x"}),
     ("media_key", {"action": "eject"}), ("shutdown_computer", {"delay_seconds": 0}),
-    ("web_search", {"query": "x", "engine": "evil"}), ("list_apps", {"extra": 1}), ("open_app", ["chrome"]),
+    ("search_in_browser", {"query": "x", "engine": "evil"}), ("list_apps", {"extra": 1}), ("open_app", ["chrome"]),
 ])
 def test_invalid_arguments_never_reach_windows(agent, fake_os, name, arguments):
     result = agent.execute(name, arguments)
@@ -137,7 +137,7 @@ def test_unsafe_addresses_are_refused(agent, fake_os, site):
 
 
 def test_web_search_encodes_the_query(agent, fake_os):
-    agent.execute("web_search", {"query": 'c++ & "calc" #1', "engine": "bing"})
+    agent.execute("search_in_browser", {"query": 'c++ & "calc" #1', "engine": "bing"})
     fake_os.open_url.assert_called_once_with("https://www.bing.com/search?q=c%2B%2B+%26+%22calc%22+%231")
 
 

@@ -83,9 +83,9 @@ class SearchArgs(Args):
     engine: Literal["google", "bing", "duckduckgo", "youtube"] = "google"
 
 
-@tool("web_search", SearchArgs, risk=Risk.LOW, sends_data=True)
-def web_search(args: SearchArgs, ctx: Context) -> ToolResult:
-    """Show search results in the default browser."""
+@tool("search_in_browser", SearchArgs, risk=Risk.LOW, sends_data=True)
+def search_in_browser(args: SearchArgs, ctx: Context) -> ToolResult:
+    """Show search results in the browser for the user to read. You don't see them."""
     url = SEARCH_URLS[args.engine] + quote_plus(args.query)
     ctx.os.open_url(url)
     return ok(f"Searching {args.engine} for '{args.query}'.", url=url)

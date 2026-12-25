@@ -18,9 +18,33 @@ copy .env.example .env                  # then choose the AI, see below
 .venv\Scripts\python -m pytest          # Windows calls are mocked
 ```
 
-With the AI on, start a line with `/` for a direct command, such as `/volume 40`. `/forget` clears the conversation.
+With the AI on, start a line with `/` for a direct command, such as `/volume 40`. `/forget` clears the conversation, but not the memory.
 
 `call <tool> <json>` in direct commands calls a tool exactly as an AI would, for example `call set_volume {"level": 30}`.
+
+## Memory, reminders and routines
+
+Say, type or use as direct commands:
+
+| | |
+|---|---|
+| Facts | "remember that my sister is called Ana" |
+| Preferences | "I prefer metric units", or `preference units: metric` |
+| Reminders | "remind me at 5pm to call Ana", "... every weekday" (with the AI) |
+| Routines | `routine work mode: open vs code; volume 20`, then just "work mode" |
+| View | "what do you remember?", `memory`, `reminders`, or **Settings > Memory** |
+| Delete | "forget my sister", "forget everything", or **Settings > Memory** |
+
+- Everything is in one SQLite file, `data/echo.db`, on this laptop. It **isn't encrypted**, so Echo refuses passwords, card
+  numbers and keys. This check works by pattern and can miss an unusual one.
+- The AI gets your preferences and facts with each request. With OpenAI, they are sent there.
+- Deleting asks first, shows the exact item, wipes it from the file and also clears the conversation.
+- Reminders only sound while Echo is running. Missed ones are announced at the next start.
+- A routine is a list of direct commands. Every step goes through the same checks, so risky steps still ask.
+
+## Web search, Google Calendar, Gmail and Spotify
+
+Each is optional and says so when it isn't set up. [INTEGRATIONS.md](INTEGRATIONS.md) explains how to connect them.
 
 ## The window
 
@@ -35,10 +59,11 @@ With the AI on, start a line with `/` for a direct command, such as `/volume 40`
 - **Stop** ends the current request and speech, and cancels a shutdown Echo planned. Ctrl+Alt+X does the same, but blocks
   everything until you press **Resume**.
 - **X** only hides the window, and Echo keeps listening. Quit from the tray menu.
-- **Settings** (microphone, voice, AI model, permissions) are saved in `.env`. Each tool can be allowed, asked about first or
+- **Settings** (microphone, voice, AI model, permissions) also show memory and connections. They are saved in `.env`. Each tool can be allowed, asked about first or
   turned off. Risky tools can't be set to "Allow".
 
-The window and the agent are one process, so there is no local server that another program could reach. A test checks this.
+The window and the agent are one process, so there is no local server that another program could reach. The only exception is a one-time listener while you sign in to
+Google or Spotify. It is on 127.0.0.1 only and requires a token. Tests check this.
 Tools can't see or type into Echo's own window.
 
 ## Choosing the AI
@@ -50,7 +75,8 @@ https://ollama.com/download, then run `ollama pull qwen2.5:3b` (1.9 GB, fits a 4
 Windows environment variable `OLLAMA_MODELS` to a folder such as `D:\OllamaModels` and restart Ollama first.
 
 **OpenAI** (`AI_PROVIDER=openai` plus `OPENAI_API_KEY`) is paid. Your requests and the tool results, such as window
-titles and file names, are sent to OpenAI. Echo asks before sending it the clipboard.
+titles and file names, are sent to OpenAI. Echo asks before sending it the
+clipboard or emails. Facts, preferences and calendar events are sent without asking.
 
 ## How Echo stays honest
 
@@ -85,18 +111,19 @@ Store apps shown by `ApplicationFrameHost.exe` also need `store_window_title`. S
 Every tool has a risk level, and every call goes through `Agent.execute`:
 
 - **Low risk** runs immediately.
-- **Everything else** (sleep, shutdown, typing) shows the exact action and waits for `yes` or `y` plus Enter. After 15
+- **Everything else** (sleep, shutdown, typing, sending email, changing or deleting events, forgetting) shows the exact action and waits for `yes` or `y` plus Enter. After 15
   seconds, or with any other answer, it isn't run. One yes covers one action. Set `SPEAK_CONFIRMATIONS=true` to hear
   it as well.
-- Deleting files, sending messages and terminal commands have risk levels too, but no tool does these today.
+- Deleting files and terminal commands have risk levels too, but no tool does these today.
 - Only the confirmation prompt counts, by keyboard or, in voice mode, by voice. A "yes" in the conversation, from the AI,
   from a pipe or typed ahead doesn't.
-- As a second barrier, tools reach Windows through a guard that refuses risky functions without a confirmation, even if
+- As a second barrier, tools reach Windows, the memory and online services through a guard that refuses risky functions without a confirmation, even if
   a tool is labelled wrongly.
 
-Text from the clipboard, file names and window titles is passed to the AI marked as untrusted data. While the AI
-remembers such text, opening a website or searching the web needs confirmation too, because the address could carry
-that text away.
+Text from the clipboard, file names, window titles, websites, emails and the calendar is passed to the AI marked as
+untrusted data. While the AI remembers such text, opening a website, searching in the
+browser, or saving to memory or the calendar needs confirmation too, because it could carry that text away or plant
+something false. Looking something up doesn't: that only reaches your search provider.
 
 **Emergency stop:** Ctrl+Alt+X works in any app. It stops typing and the AI, cancels a shutdown Echo started, and refuses
 everything until you type `/resume`. Something already finished can't be undone.
@@ -134,5 +161,11 @@ as safe or risky.
 | `agent/assembly.py` | Builds the agent from the settings, including permissions |
 | `agent/settings_file.py` | Changes `.env` safely |
 | `agent/ui/` | The window: `session.py` runs Echo, `orb.py`, `window.py`, `settings.py` and `app.py` (tray) show it |
+| `agent/memory.py`, `memory_tools.py` | The SQLite memory and its tools |
+| `agent/reminders.py`, `when.py` | Announces reminders, and understands times |
+| `agent/commands.py`, `connect.py` | Direct commands, and connecting services in the console |
+| `agent/search.py`, `google_api.py`, `spotify.py` | The online services, with `online_tools.py` for their tools |
+| `agent/oauth.py`, `vault.py` | Signing in, and the Windows Credential Manager |
+| `agent/services.py` | Puts memory and services together |
 | `agent/worker.py` | Time limits for tools and models |
 

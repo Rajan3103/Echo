@@ -1,7 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.config import settings
+from app.services.tools.base import IntegrationNotSetUp
 from app.core.logging import setup_logging
 from app.core.rate_limit import init_rate_limiting, close_rate_limiting
 from app.api.router import api_router
@@ -33,6 +35,10 @@ if settings.CORS_ORIGINS:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+@app.exception_handler(IntegrationNotSetUp)
+async def integration_not_set_up(request: Request, error: IntegrationNotSetUp):
+    return JSONResponse(status_code=503, content={"detail": str(error)})
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
 

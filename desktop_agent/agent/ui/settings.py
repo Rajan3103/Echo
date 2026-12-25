@@ -14,6 +14,7 @@ from ..config import Settings
 from ..errors import AgentError
 from ..gate import Risk
 from ..registry import TOOLS
+from .personal import ConnectionsTab, MemoryTab
 from .theme import AMBER, MUTED, STYLE
 
 _PIPER_VOICES = ("en_GB-alan-medium", "en_GB-alba-medium", "en_US-amy-medium", "en_US-lessac-medium", "en_US-ryan-medium")
@@ -85,7 +86,8 @@ class SettingsDialog(QDialog):
 
     def __init__(self, settings: Settings, on_saved: Callable[[Settings, bool], None], parent: Optional[QWidget] = None,
                  *, save: Callable[[Mapping[str, str]], Settings] = settings_file.save,
-                 environ: Mapping[str, str] = os.environ):
+                 environ: Mapping[str, str] = os.environ, memory: Any = None, connections: Any = None,
+                 on_deleted: Callable[[], None] = lambda: None):
         super().__init__(parent)
         self._settings, self._on_saved, self._save_file, self._environ = settings, on_saved, save, environ
         self._fields: dict[str, tuple[QWidget, Callable[[], str], str]] = {}  # setting -> widget, reader, value at start
@@ -93,12 +95,19 @@ class SettingsDialog(QDialog):
         self.setWindowTitle("Echo settings")
         self.setStyleSheet(STYLE)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
-        self.resize(540, 560)
+        self.resize(660, 620)
         self.tabs = QTabWidget()
         self.tabs.addTab(self._microphone_tab(), "Microphone")
         self.tabs.addTab(self._voice_tab(), "Voice")
         self.tabs.addTab(self._ai_tab(), "AI model")
         self.tabs.addTab(self._permissions_tab(), "Permissions")
+        if memory is not None:
+            self.memory_tab = MemoryTab(memory, on_deleted)
+            self.tabs.addTab(self.memory_tab, "Memory")
+        if connections is not None:
+            self.connections_tab = ConnectionsTab(connections)
+            self.finished.connect(lambda _result: self.connections_tab.cancel())
+            self.tabs.addTab(self.connections_tab, "Connections")
         self._error = QLabel(wordWrap=True, textFormat=Qt.TextFormat.PlainText)
         self._error.setStyleSheet(f"color: {AMBER};")
         self._error.hide()
@@ -216,7 +225,8 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.addWidget(self._check("dry_run", "Dry run: only show what would happen"))
-        layout.addWidget(self._hint("Sleep, shutdown and typing always need your confirmation. They can only be turned off."))
+        layout.addWidget(self._hint("Tools without 'Allow' always need your confirmation, such as sending email, deleting, typing and "
+                                    "shutdown. They can only be turned off."))
         rows = QWidget()
         form = QFormLayout(rows)
         form.setContentsMargins(0, 0, 8, 0)

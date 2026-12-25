@@ -4,6 +4,7 @@ import os
 import threading
 import time
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,7 +25,7 @@ from agent.errors import AgentError
 from agent.gate import Risk
 from agent.models import ModelError
 from agent.registry import TOOLS
-from agent.ui import orb, session as session_module, settings as settings_module
+from agent.ui import orb, personal, session as session_module, settings as settings_module
 from agent.ui.inbox import Inbox
 from agent.ui.session import STATES, Event, Session
 from agent.ui.settings import SettingsDialog
@@ -281,7 +282,7 @@ def test_permissions(agent, fake_os):
 
 def test_openai_still_asks_before_reading_the_clipboard(agent):
     configure(agent, Settings(ai_provider="openai", openai_api_key="sk-x", ask_first_tools="read_clipboard"))
-    assert "OpenAI" in agent.also_confirm["read_clipboard"]
+    assert all("OpenAI" in agent.also_confirm[name] for name in ("read_clipboard", "list_emails", "read_email"))
 
 
 def test_saving_keeps_the_rest_of_the_file(tmp_path):
@@ -472,9 +473,13 @@ def test_click_on_the_orb_makes_it_small_and_back(window):
 # --- Safety ---
 
 def test_no_local_server():
-    """There is none, so nothing needs a token. If one is ever added, it must listen on 127.0.0.1 and require one."""
+    """The only listener is the sign-in one: on 127.0.0.1, with a token, and gone afterwards (see test_online.py)."""
     folder = Path(windows.__file__).parent
     for file in [*folder.rglob("*.py"), folder.parent / "main.py"]:
+        if file.name == "oauth.py":
+            text = file.read_text(encoding="utf-8")
+            assert text.count(" _Server(") == 2 and '_Server(("127.0.0.1", 0)' in text
+            continue
         tree = ast.parse(file.read_text(encoding="utf-8"))
         modules = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
         modules |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
@@ -487,3 +492,96 @@ def test_tools_cannot_see_or_type_into_echos_own_window(monkeypatch):
     monkeypatch.setattr(windows.win32gui, "GetForegroundWindow", lambda: 5)
     monkeypatch.setattr(windows.win32process, "GetWindowThreadProcessId", lambda handle: (1, os.getpid()))
     assert windows.WindowsOS.foreground_window(windows.WindowsOS.__new__(windows.WindowsOS)) is None
+
+
+# --- Memory, reminders and connections ---
+
+def test_memory_tab(app, dialog, agent, monkeypatch):
+    memory = agent.context.services.memory
+    memory.add_fact("I like tea")
+    memory.set_preference("units", "metric")
+    memory.add_routine("work mode", ["mute"])
+    deleted = []
+    tab = personal.MemoryTab(memory, lambda: deleted.append(1))
+    tab.reload()
+    assert [tab.list.item(i).text() for i in range(3)] == ["Preference: units: metric", "Fact: I like tea", "Routine: work mode: mute"]
+    tab.list.item(1).setSelected(True)
+    QTest.mouseClick(tab.delete, Qt.MouseButton.LeftButton)
+    assert memory.facts() == [] and tab.list.count() == 2 and deleted == [1]
+    for answer, left in (("No", 2), ("Yes", 0)):
+        monkeypatch.setattr(personal.QMessageBox, "question",
+                            lambda *a, _answer=answer: getattr(personal.QMessageBox.StandardButton, _answer))
+        QTest.mouseClick(tab.delete_all, Qt.MouseButton.LeftButton)
+        assert len(memory.items()) == left == tab.list.count()
+    assert "Nothing yet" in tab.message.text()
+
+
+class FakeConnections:
+    def __init__(self):
+        self.on, self.apps, self.search = set(), [], SimpleNamespace(connect=lambda provider, key: self._search(provider, key))
+
+    def _search(self, provider, key):
+        if key != "good":
+            raise AgentError("The key may be wrong.")
+        self.on.add("web_search")
+
+    def connected(self, name):
+        return name in self.on
+
+    def client_id(self, app):
+        return ""
+
+    def save_app(self, app, client_id, secret=""):
+        if not client_id:
+            raise AgentError("Enter the client ID first.")
+        self.apps.append((app, client_id, secret))
+
+    def connect(self, name, cancel):
+        if not cancel.wait(0.05):
+            self.on.add(name)
+
+    def disconnect(self, name):
+        self.on.discard(name)
+        return "Removed."
+
+
+def test_connections_tab(app):
+    connections = FakeConnections()
+    tab = personal.ConnectionsTab(connections)
+    assert {label.text() for label in tab.status.values()} == {"Not set up"}
+    tab.buttons["gmail"].click()
+    assert "client ID first" in tab.message.text()
+    tab.google_id.setText("id")
+    tab.google_secret.setText("secret")
+    tab.buttons["gmail"].click()
+    assert not tab.buttons["spotify"].isEnabled()  # one sign-in at a time
+    until(lambda: tab.status["gmail"].text() == "Connected")
+    assert connections.apps == [("google", "id", "secret")] and tab.google_secret.text() == ""
+    tab.search_key.setText("bad")
+    tab.buttons["web_search"].click()
+    until(lambda: "wrong" in tab.message.text())
+    tab.buttons["gmail"].click()
+    assert tab.status["gmail"].text() == "Not set up"
+
+
+def test_reminders_reach_the_window_and_the_voice(start, agent):
+    session = start()
+    said = []
+    session._assistant.announce = said.append
+    agent.context.services.memory.add_reminder("stretch", datetime.now())
+    until(lambda: session.said("reminder"))
+    assert session.said("reminder") == ["Reminder: stretch."] == said
+
+
+def test_a_reminder_shows_the_hidden_window(window):
+    window.hide()
+    window.handle(Event("reminder", "Reminder: stretch."))
+    assert window.isVisible() and "stretch" in window.transcript.toPlainText()
+
+
+def test_routine_by_name_in_the_window(start, agent, fake_os):
+    agent.context.services.memory.add_routine("work mode", ["volume 20"])
+    session = start(say("unused"))  # with an AI, which isn't needed for this
+    session.submit("work mode")
+    until(lambda: session.said("echo"))
+    fake_os.set_volume.assert_called_once_with(20)

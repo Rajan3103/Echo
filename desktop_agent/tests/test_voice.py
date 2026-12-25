@@ -499,3 +499,10 @@ def test_a_typed_request_ends_speaking_and_listening(make):
                  keyboard=SimpleNamespace(waiting=ready, poll=lambda: lines.pop() if ready() else None))
     voice.run()
     assert typed == ["volume 40"] and voice.speaker.playbacks[0].stopped_early and len(mic.frames) > 40
+
+
+def test_announcements_are_spoken_when_nothing_else_goes_on(make):
+    voice = make(FakeMic(frames(QUIET, 30), frames(WAKE), utterance(), frames(QUIET, 200)), ["hello"])
+    voice.announce("Reminder: stretch.")
+    run(voice)
+    assert voice.speaker.said == ["Reminder: stretch.", "Very well."]

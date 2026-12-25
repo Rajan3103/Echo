@@ -5,19 +5,22 @@ import { useState, useEffect } from "react";
 export default function CalendarDashboard() {
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<any>(null);
   const [intentInput, setIntentInput] = useState("");
 
   useEffect(() => {
-    fetch("http://localhost:8000/api/calendar/agenda?days=7")
-      .then((res) => res.json())
-      .then((data) => {
+    fetch("http://localhost:8000/api/v1/calendar/agenda?days=7")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail);
         setEvents(data);
         setLoading(false);
       })
       .catch((err) => {
         console.error("Failed to load events", err);
+        setError(err instanceof TypeError ? "Can't reach the Echo backend." : err.message);
         setLoading(false);
       });
   }, []);
@@ -30,13 +33,13 @@ export default function CalendarDashboard() {
     let payload = { user_id: 1 } as any;
 
     if (action === "briefing") {
-      endpoint = "/api/calendar/briefing";
+      endpoint = "/api/v1/calendar/briefing";
       // This is a GET request, so no payload
     } else if (action === "free-time" && intentInput) {
-      endpoint = "/api/calendar/free-time";
+      endpoint = "/api/v1/calendar/free-time";
       payload = { ...payload, intent: intentInput };
     } else if (action === "schedule" && intentInput) {
-      endpoint = "/api/calendar/schedule";
+      endpoint = "/api/v1/calendar/schedule";
       payload = { ...payload, intent: intentInput };
     }
 
@@ -77,6 +80,8 @@ export default function CalendarDashboard() {
         <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
           {loading ? (
             <div className="text-gray-500">Loading events...</div>
+          ) : error ? (
+            <div className="text-gray-500">{error}</div>
           ) : events.length === 0 ? (
             <div className="text-gray-500">No events found.</div>
           ) : (

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Iterable, Optional
 if TYPE_CHECKING:
     from .brain import Action
 
-_OPEN = {"open_app", "open_website", "open_file", "web_search"}
+_OPEN = {"open_app", "open_website", "open_file", "search_in_browser"}
 _LEVELS = {"set_volume", "set_brightness"}
 _ANY: set[str] = set()  # any successful tool will do
 
@@ -18,10 +18,10 @@ _ANY: set[str] = set()  # any successful tool will do
 _CLAIMS: list[tuple[str, set[str]]] = [
     (r"open(ed|ing)|launch(ed|ing)|start(ed|ing)( up)?|fired up|firing up|brought up|pull(ed|ing) up", _OPEN | {"switch_window", "media_key"}),
     (r"clos(ed|ing)|shut it|quit(ting)?|exited", {"close_app"}),
-    (r"search(ed|ing)|looked up|looking up|googl(ed|ing)", {"web_search", "find_files"}),
+    (r"search(ed|ing)|looked up|looking up|googl(ed|ing)", {"web_search", "search_in_browser", "find_files", "list_emails", "read_email"}),
     (r"unmut(ed|ing)|mut(ed|ing)|silenced", {"set_mute", "set_volume"}),
     (r"turned|turning|rais(ed|ing)|lower(ed|ing)|increas(ed|ing)|decreas(ed|ing)|dimm(ed|ing)|brighten(ed|ing)|adjust(ed|ing)|reduc(ed|ing)", _LEVELS | {"set_mute"}),
-    (r"play(ing|ed)|paus(ed|ing)|resum(ed|ing)|skipp(ed|ing)", {"media_key"}),
+    (r"play(ing|ed)|paus(ed|ing)|resum(ed|ing)|skipp(ed|ing)", {"media_key", "spotify_play", "spotify_control", "spotify_now_playing"}),
     (r"screenshot .{0,15}(taken|saved|captured)|(took|taken|taking|saved|captured) (a|the|your) screenshot", {"take_screenshot"}),
     (r"typed|typing", {"type_text"}),
     (r"copied|copying", {"write_clipboard"}),
@@ -29,7 +29,18 @@ _CLAIMS: list[tuple[str, set[str]]] = [
     (r"(?<!b)lock(ed|ing)", {"lock_screen"}),
     (r"sleeping|(gone|going|sent|put) .*\bto sleep|asleep", {"sleep_computer"}),
     (r"shutting (it |the (computer|laptop) )?down|(is|was|has) shut down|shutdown (is )?(scheduled|started|initiated)", {"shutdown_computer"}),
-    (r"cancell?(ed|ing)|aborted", {"cancel_shutdown"}),
+    (r"cancell?(ed|ing)|aborted", {"cancel_shutdown", "forget", "delete_event"}),
+    (r"i('ve| have)? (just )?(sent|emailed)|(e-?mail|message|reply)( is| was| has been|'s been)? (sent|on its way)|"
+     r"sending|^sent", {"send_email"}),
+    (r"noted|memori[sz]ed|i('ll| will) (remember|keep that in mind)|made a note|(preference|fact|routine) (is |has been )?saved|"
+     r"saved (that|it|your|the) ?(preference|fact|routine)?",
+     {"remember", "set_preference", "save_routine", "take_screenshot", "set_reminder"}),
+    (r"reminder (is |has been |now )?set|set (a|the|your) reminder|i('ll| will) remind", {"set_reminder"}),
+    (r"forgotten|forgot|erased", {"forget", "forget_everything"}),
+    (r"(on|to|in|from) your calendar", {"list_events", "create_event", "update_event", "delete_event"}),
+    (r"you have .{0,30}(meeting|event|appointment)s?|your next (meeting|event|appointment)|your (calendar|day) (is|has|looks)",
+     {"list_events", "create_event", "update_event"}),
+    (r"you have .{0,30}(e-?mail|message)s?|your inbox (is|has|looks)", {"list_emails", "read_email"}),
     (r"(battery|volume|brightness)\b.{0,30}\d+\s*(%|percent)", {"battery_status", "get_volume", "get_brightness"} | _LEVELS),
     (r"done|all set|complete[d]?|finished|sorted|handled|taken care of|accomplished|success(ful|fully)?|"
      r"(is|are) (now|up|running|ready|live|open|closed)|(i|i've|have|has) set|(volume|brightness)('s| is) (up|down|at)|now (open|closed|at|set|on|off)|set to|sent|deleted|created|installed|"

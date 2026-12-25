@@ -3,9 +3,14 @@ from unittest.mock import create_autospec
 
 import pytest
 
-from agent import tools  # noqa: F401 - registers the tools
+from agent import assembly  # noqa: F401 - registers the tools
 from agent.apps import AppCatalog
+from agent.google_api import Calendar, Gmail
+from agent.memory import Memory
 from agent.registry import Agent, Context
+from agent.search import WebSearch
+from agent.services import Services
+from agent.spotify import Spotify
 from agent.windows import Window, WindowsOS
 
 NOTEPAD = Window(1, "notes.txt - Notepad", "Notepad.exe", "Notepad")
@@ -50,8 +55,16 @@ def catalog():
 
 
 @pytest.fixture
-def agent(fake_os, catalog):
-    return Agent(Context(fake_os, catalog))
+def services(tmp_path):
+    """Real memory in a temporary file, and online services that do nothing."""
+    fake = {name: create_autospec(kind, instance=True, spec_set=True) for name, kind in (
+        ("search", WebSearch), ("calendar", Calendar), ("gmail", Gmail), ("spotify", Spotify))}
+    return Services(memory=Memory(tmp_path / "echo.db"), **fake)
+
+
+@pytest.fixture
+def agent(fake_os, catalog, services):
+    return Agent(Context(fake_os, catalog, services))
 
 
 @pytest.fixture

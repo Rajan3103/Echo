@@ -21,16 +21,3 @@ class WikipediaTool(BaseTool):
             return "No matching Wikipedia page found."
         except Exception as e:
             return f"Wikipedia search error: {str(e)}"
-
-class WebSearchArgs(BaseModel):
-    query: str = Field(..., description="The search query.")
-
-class WebSearchTool(BaseTool):
-    name = "web_search"
-    description = "Searches the web using a search engine API."
-    parameters = WebSearchArgs
-    risk_level = RiskLevel.MEDIUM
-
-    async def execute(self, query: str) -> str:
-        # Stubbed for real implementation (requires SERP API, DuckDuckGo API, etc.)
-        return f"Web Search results for '{query}': (Mocked result. Add a real Search API key to enable.)"

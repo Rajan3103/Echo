@@ -15,6 +15,7 @@ from ..assembly import create_agent
 from ..config import Settings
 from ..emergency import start_hotkey
 from ..errors import AgentError
+from ..services import create_services
 from .orb import tray_icon
 from .session import Event, Session
 from .settings import SettingsDialog
@@ -59,6 +60,9 @@ class Tray(QSystemTrayIcon):
         if event.kind in ("state", "status"):
             self.setIcon(tray_icon(self._state, self._session.muted))
 
+        if event.kind == "reminder":
+            self.showMessage("Echo", event.text, self.MessageIcon.NoIcon, 15_000)
+
     def refresh(self) -> None:
         status = self._session.status()
         self._show.setText("Hide" if self._window.isVisible() else "Show")
@@ -99,7 +103,8 @@ def run(*, dry_run: bool = False, use_ai: bool = True) -> int:
         return 1
     try:
         settings = Settings.load()
-        agent = create_agent(settings, None, use_ai=use_ai, dry_run=dry_run)
+        services, connections = create_services()
+        agent = create_agent(settings, None, services, use_ai=use_ai, dry_run=dry_run)
     except AgentError as e:
         QMessageBox.critical(None, "Echo", f"{e}\n\nCorrect desktop_agent\\.env and start Echo again.")
         return 1
@@ -111,7 +116,8 @@ def run(*, dry_run: bool = False, use_ai: bool = True) -> int:
 
     def open_settings() -> None:
         if not dialogs:
-            dialog = SettingsDialog(session.settings, session.apply)
+            dialog = SettingsDialog(session.settings, session.apply, memory=services.memory, connections=connections,
+                                    on_deleted=session.forget_conversation)
             dialog.finished.connect(lambda _result: (dialogs.clear(), dialog.deleteLater()))
             dialogs.append(dialog)
         dialogs[0].show()

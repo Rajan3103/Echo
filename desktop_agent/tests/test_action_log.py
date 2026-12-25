@@ -69,7 +69,7 @@ def test_escaped_text_does_not_leak(logged, fake_os, dry_run):
 
 
 def test_ai_calls_are_logged(logged):
-    Brain(logged, FakeModel(use(("web_search", {"query": "my password is hunter2"})), say("Searching."))).ask("search it")
+    Brain(logged, FakeModel(use(("search_in_browser", {"query": "my password is hunter2"})), say("Searching."))).ask("search it")
     entry = _entries(logged)[0]
     assert entry["source"] == "ai" and "hunter2" not in json.dumps(entry)
 

@@ -67,10 +67,12 @@ def open_voice(agent: Agent, settings: Settings, respond: Callable[[str], str], 
         voice_log.close()
 
 
-def run(agent: Agent, brain: Optional[Brain], settings: Settings) -> None:
+def run(agent: Agent, brain: Optional[Brain], settings: Settings,
+        on_ready: Callable[[VoiceAssistant], None] = lambda assistant: None) -> None:
     """Voice in the console. Runs until you leave. Raises AgentError if voice can't work at all."""
     with open_voice(agent, settings, lambda text: text_mode.answer_speech(agent, brain, text),
                     lambda line: text_mode.handle_line(agent, brain, line), LineReader()) as assistant:
         agent.ask = assistant.confirm
+        on_ready(assistant)
         print(f"Microphone: {assistant.mic.name}. Audio is processed on this laptop and never saved.")
         assistant.run()

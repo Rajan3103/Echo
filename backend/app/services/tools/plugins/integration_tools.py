@@ -1,8 +1,7 @@
 from pydantic import BaseModel, Field
-from ..base import BaseTool, RiskLevel
+from ..base import BaseTool, IntegrationNotSetUp, RiskLevel
 
-# These are mocked out tools to demonstrate the architecture scales to external integrations.
-# In a real scenario, these would require OAuth tokens from the database.
+# GitHubTool is still a mock. Spotify is available in the desktop agent (desktop_agent/INTEGRATIONS.md).
 
 class SpotifyArgs(BaseModel):
     action: str = Field(..., description="Action to perform: 'play', 'pause', 'next', 'search'")
@@ -15,7 +14,7 @@ class SpotifyTool(BaseTool):
     risk_level = RiskLevel.MEDIUM
 
     async def execute(self, action: str, query: str = None) -> str:
-        return f"[Mocked] Spotify: Executed action '{action}'. To enable, configure Spotify OAuth."
+        raise IntegrationNotSetUp("Spotify isn't set up in the backend. Use the desktop agent to control Spotify.")
 
 class GitHubArgs(BaseModel):
     action: str = Field(..., description="Action to perform: 'list_repos', 'create_issue'")

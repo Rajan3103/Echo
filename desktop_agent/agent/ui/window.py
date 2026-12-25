@@ -13,7 +13,7 @@ from .theme import DARK, DARKER, STYLE, TRANSCRIPT_COLORS, color
 
 _FULL, _COMPACT = (348, 600), (150, 150)
 _CLICK_DELAY_MS = 700  # so that a click meant for something else can't confirm
-_NAMES = {"you": "You  ", "echo": "Echo  ", "action": "", "notice": "Note  "}
+_NAMES = {"you": "You  ", "echo": "Echo  ", "action": "", "notice": "Note  ", "reminder": ""}
 
 
 def _button(text: str, tip: str, clicked: Callable[[], None], name: str = "") -> QPushButton:
@@ -164,6 +164,9 @@ class EchoWindow(QWidget):
             self._show_label()
         elif event.kind in _NAMES:
             self._add_line(event.kind, event.text)
+            if event.kind == "reminder":
+                self.show()
+                self.raise_()
         elif event.kind == "current":
             self._current = event.text
             self._show_current()

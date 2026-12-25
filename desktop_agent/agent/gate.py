@@ -15,9 +15,10 @@ class Risk(Enum):
     LOW = "low"  # runs immediately; every other level needs confirmation
     POWER = "power"
     TYPING = "typing"
-    # No tool does these yet. Any that is added must use the matching level.
     DELETE = "delete"
+    CHANGE = "change"
     MESSAGE = "message"
+    # No tool does this yet. Any that is added must use this level.
     TERMINAL = "terminal"
 
 
@@ -64,11 +65,23 @@ SAFE_OS_METHODS = frozenset({
 RISKY_OS_METHODS = {"type_text": Risk.TYPING, "shutdown": Risk.POWER, "sleep": Risk.POWER}
 
 
-class GuardedOS:
-    """What tools get instead of WindowsOS. A second barrier in case a tool is labelled wrongly."""
+# The same for the services in agent/services.py: the harmless methods and the risky ones
+SERVICE_METHODS: dict[str, tuple[frozenset[str], dict[str, Risk]]] = {
+    "memory": (frozenset({"add_fact", "set_preference", "add_reminder", "add_routine", "preferences", "facts",
+                          "reminders", "routines", "items", "find"}), {"delete": Risk.DELETE, "clear": Risk.DELETE}),
+    "search": (frozenset({"search"}), {}),
+    "calendar": (frozenset({"list_events", "create_event"}), {"update_event": Risk.CHANGE, "delete_event": Risk.DELETE}),
+    "gmail": (frozenset({"list_emails", "read_email"}), {"send": Risk.MESSAGE}),
+    "spotify": (frozenset({"now_playing", "play", "control"}), {}),
+}
 
-    def __init__(self, real: Any, approved: Optional[Risk], halted: Callable[[], bool]):
-        self._real, self._approved, self._halted = real, approved, halted
+
+class Guard:
+    """What tools get instead of the real thing. A second barrier in case a tool is labelled wrongly."""
+
+    def __init__(self, real: Any, approved: Optional[Risk], halted: Callable[[], bool], safe: frozenset[str],
+                 risky: dict[str, Risk]):
+        self._real, self._approved, self._halted, self._safe, self._risky = real, approved, halted, safe, risky
 
     def __getattr__(self, name: str) -> Callable:
         method = getattr(self._real, name)
@@ -76,8 +89,12 @@ class GuardedOS:
         def call(*args, **kwargs):
             if self._halted():
                 raise AgentError("Stopped before it finished.")
-            if name not in SAFE_OS_METHODS and (
-                    self._approved is None or RISKY_OS_METHODS.get(name) is not self._approved):
+            if name not in self._safe and (self._approved is None or self._risky.get(name) is not self._approved):
                 raise AgentError(f"Blocked: '{name}' needs your confirmation and didn't get it.")
             return method(*args, **kwargs)
         return call
+
+
+class GuardedOS(Guard):
+    def __init__(self, real: Any, approved: Optional[Risk], halted: Callable[[], bool]):
+        super().__init__(real, approved, halted, SAFE_OS_METHODS, RISKY_OS_METHODS)

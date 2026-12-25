@@ -11,7 +11,7 @@ PURPLE = "#c084fc"
 AMBER = "#fbbf24"
 
 STATE_COLORS = {"idle": BLUE, "listening": "#7dd3fc", "thinking": PURPLE, "speaking": BLUE, "error": RED}
-TRANSCRIPT_COLORS = {"you": BLUE, "echo": TEXT, "action": MUTED, "notice": AMBER}
+TRANSCRIPT_COLORS = {"you": BLUE, "echo": TEXT, "action": MUTED, "notice": AMBER, "reminder": AMBER}
 
 STYLE = f"""
 * {{ font-family: "Inter", "Segoe UI"; font-size: 13px; color: {TEXT}; }}
@@ -21,7 +21,7 @@ QLabel#title {{ color: {BLUE}; font-weight: 600; letter-spacing: 4px; font-size:
 QLabel#badge {{ color: {AMBER}; border: 1px solid {AMBER}; border-radius: 6px; padding: 1px 6px; font-size: 10px; }}
 QLabel#state {{ font-size: 15px; font-weight: 600; }}
 QLabel#current, QLabel#hint {{ color: {MUTED}; font-size: 12px; }}
-QPlainTextEdit {{ background: rgba(255,255,255,10); border: 1px solid rgba(255,255,255,20); border-radius: 12px;
+QPlainTextEdit, QListWidget {{ background: rgba(255,255,255,10); border: 1px solid rgba(255,255,255,20); border-radius: 12px;
     padding: 6px; selection-background-color: rgba(56,189,248,90); }}
 QLineEdit, QComboBox, QDoubleSpinBox {{ background: #131a2c; border: 1px solid #293349; border-radius: 8px;
     padding: 6px 8px; selection-background-color: #1d6f94; }}

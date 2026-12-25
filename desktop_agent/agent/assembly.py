@@ -1,7 +1,7 @@
 """Builds the agent and the AI from the settings, for the console and the window."""
 from typing import Optional
 
-from . import tools  # noqa: F401 - registers the tools
+from . import memory_tools, online_tools, tools  # noqa: F401 - registers the tools
 from .action_log import ActionLog
 from .apps import AppCatalog
 from .brain import Brain
@@ -10,6 +10,7 @@ from .errors import AgentError
 from .gate import Ask
 from .models import create_model
 from .registry import Agent, Context
+from .services import Services
 
 
 def configure(agent: Agent, settings: Settings, *, use_ai: bool = True, dry_run: bool = False) -> None:
@@ -19,9 +20,10 @@ def configure(agent: Agent, settings: Settings, *, use_ai: bool = True, dry_run:
         # A typing mistake must not leave a tool allowed
         raise AgentError(f"ASK_FIRST_TOOLS or BLOCKED_TOOLS names unknown tools: {', '.join(unknown)}")
     also_confirm = {name: "you chose to be asked" for name in settings.ask_first_tools}
-    # The clipboard may hold passwords, so ask before its text goes to a cloud service
+    # The clipboard and emails may hold passwords and codes, so ask before they go to a cloud service
     if use_ai and settings.ai_provider == "openai":
-        also_confirm["read_clipboard"] = "the text would be sent to OpenAI"
+        for name in ("read_clipboard", "list_emails", "read_email"):
+            also_confirm[name] = "the text would be sent to OpenAI"
     agent.also_confirm = also_confirm
     agent.blocked = settings.blocked_tools
     agent.tool_timeout = settings.tool_timeout_seconds
@@ -31,9 +33,9 @@ def configure(agent: Agent, settings: Settings, *, use_ai: bool = True, dry_run:
         agent.log.set_secrets([key.get_secret_value()] if key else [])
 
 
-def create_agent(settings: Settings, ask: Optional[Ask], *, use_ai: bool = True, dry_run: bool = False) -> Agent:
+def create_agent(settings: Settings, ask: Optional[Ask], services: Services, *, use_ai: bool = True, dry_run: bool = False) -> Agent:
     from .windows import WindowsOS
-    agent = Agent(Context(WindowsOS(), AppCatalog.load()), ask=ask, log=ActionLog())
+    agent = Agent(Context(WindowsOS(), AppCatalog.load(), services), ask=ask, log=ActionLog())
     configure(agent, settings, use_ai=use_ai, dry_run=dry_run)
     return agent
 

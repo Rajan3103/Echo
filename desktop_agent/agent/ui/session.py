@@ -11,6 +11,7 @@ from ..brain import Brain
 from ..config import Settings
 from ..errors import AgentError
 from ..registry import Agent, ToolResult
+from ..reminders import ReminderClock
 from .inbox import Inbox
 
 IDLE, LISTENING, THINKING, SPEAKING, ERROR = STATES = ("idle", "listening", "thinking", "speaking", "error")
@@ -24,7 +25,7 @@ class Event:
     """kind is one of:
 
     state       text is one of STATES, data the words under the orb
-    you, echo, action, notice   a line of the transcript
+    you, echo, action, notice, reminder   a line of the transcript
     current     what Echo is doing, or nothing
     confirm     text is the exact action, data (id, seconds)
     confirm_end
@@ -79,11 +80,26 @@ class Session:
         self._thread = threading.Thread(target=self._main, name="echo", daemon=True)
         agent.ask = self._ask
         agent.on_action = self._on_action
+        services = agent.context.services
+        self._reminders = ReminderClock(services.memory, self._remind) if services else None
 
     # --- Called by the window, from any thread ---
 
     def start(self) -> None:
         self._thread.start()
+        if self._reminders:
+            self._reminders.start()
+
+    def forget_conversation(self) -> None:
+        """After something was deleted in the settings, it must not live on in the conversation."""
+        if self.brain:
+            self.brain.reset()
+
+    def _remind(self, text: str) -> None:
+        self._emit(Event("reminder", text))
+        with self._lock:
+            if self._assistant:
+                self._assistant.announce(text)
 
     def submit(self, line: str) -> None:
         if line.strip():
@@ -140,6 +156,8 @@ class Session:
     def close(self) -> None:
         with self._lock:
             self._closing = True
+            if self._reminders:
+                self._reminders.stop()
             self._leave_now()
         if self._thread.is_alive():
             self._thread.join(3)

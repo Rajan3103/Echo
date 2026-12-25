@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime
 
 from app.services.planner.agent import PlannerAgent
-from app.services.tools.plugins.calendar_tools import ListEventsTool, CreateEventTool
+from app.services.tools.plugins.calendar_tools import ListEventsTool
 from app.models.planner import Plan
 from app.core.config import settings
 
@@ -30,13 +30,8 @@ class CalendarAgent:
             self.client = None
 
     async def get_agenda(self, days: int = 7) -> List[Dict[str, Any]]:
-        """Retrieves raw events."""
-        tool = ListEventsTool()
-        res = await tool.execute(days=days)
-        try:
-            return json.loads(res)
-        except:
-            return []
+        """Retrieves raw events. Raises IntegrationNotSetUp without a calendar."""
+        return json.loads(await ListEventsTool().execute(days=days))
 
     async def get_daily_agenda_briefing(self) -> Dict[str, Any]:
         """Uses LLM to summarize today's events."""
@@ -76,5 +71,6 @@ class CalendarAgent:
 
     async def schedule_meeting(self, intent: str) -> Plan:
         """Kicks off the planner to schedule a meeting based on natural language."""
+        await ListEventsTool().execute(days=1)  # no plan without a calendar
         goal = f"Current Time: {datetime.utcnow().isoformat()}Z. The user wants to: {intent}. Check the calendar using list_events, find an appropriate time, and then use create_event to schedule it."
         return await self.planner.generate_plan(goal)

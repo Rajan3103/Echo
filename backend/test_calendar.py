@@ -3,6 +3,7 @@ import os
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 
 from app.services.calendar.agent import CalendarAgent
+from app.services.tools.base import IntegrationNotSetUp
 
 class MockSession:
     async def execute(self, *args, **kwargs):
@@ -31,4 +32,7 @@ async def test_calendar_agent():
     print("Suggestions:", res.get("suggestions", res.get("message", "Failed")))
 
 if __name__ == "__main__":
-    asyncio.run(test_calendar_agent())
+    try:
+        asyncio.run(test_calendar_agent())
+    except IntegrationNotSetUp as e:
+        print(e)

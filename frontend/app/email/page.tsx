@@ -6,20 +6,22 @@ export default function EmailDashboard() {
   const [emails, setEmails] = useState<any[]>([]);
   const [selectedEmail, setSelectedEmail] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<any>(null);
   const [aiAction, setAiAction] = useState<string | null>(null);
 
   useEffect(() => {
-    // Fetch mock emails directly from our backend for now
-    fetch("http://localhost:8000/api/email/inbox")
-      .then((res) => res.json())
-      .then((data) => {
+    fetch("http://localhost:8000/api/v1/email/inbox")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail);
         setEmails(data);
         setLoading(false);
       })
       .catch((err) => {
         console.error("Failed to load emails", err);
+        setError(err instanceof TypeError ? "Can't reach the Echo backend." : err.message);
         setLoading(false);
       });
   }, []);
@@ -33,10 +35,10 @@ export default function EmailDashboard() {
     let endpoint = "";
     let payload = { email_body: selectedEmail.body, user_id: 1 };
 
-    if (action === "phishing") endpoint = "/api/email/phishing";
-    else if (action === "action-items") endpoint = "/api/email/action-items";
+    if (action === "phishing") endpoint = "/api/v1/email/phishing";
+    else if (action === "action-items") endpoint = "/api/v1/email/action-items";
     else if (action === "reply") {
-      endpoint = "/api/email/reply";
+      endpoint = "/api/v1/email/reply";
       payload = { ...payload, intent: "Write a polite reply acknowledging receipt." } as any;
     }
 
@@ -80,6 +82,8 @@ export default function EmailDashboard() {
         <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="p-4 text-gray-500 flex justify-center mt-10">Loading inbox...</div>
+          ) : error ? (
+            <div className="p-4 text-gray-500 text-center mt-10">{error}</div>
           ) : (
             emails.map((email) => (
               <div

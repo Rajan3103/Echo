@@ -8,6 +8,9 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="show which tools would run without running them")
     parser.add_argument("--no-ai", action="store_true", help="only accept direct commands")
     parser.add_argument("--ui", action="store_true", help="window with an animated orb, voice and a tray icon")
+    parser.add_argument("--connections", action="store_true", help="show which online services are set up")
+    parser.add_argument("--connect", metavar="NAME", help="set up web_search, google_calendar, gmail or spotify")
+    parser.add_argument("--disconnect", metavar="NAME", help="remove its key or sign-in")
     parser.add_argument("--voice", action="store_true", help="hands-free voice")
     parser.add_argument("--setup-voice", action="store_true", help="download the voice models, once")
     parser.add_argument("--list-audio", action="store_true", help="list microphones and speakers")
@@ -35,7 +38,20 @@ def main() -> int:
     from agent.console import ConsoleConfirmation
     from agent.emergency import start_hotkey
     from agent.errors import AgentError
+    from agent.reminders import ReminderClock
+    from agent.services import create_services
 
+    services, connections = create_services()
+    if options.connections or options.connect or options.disconnect:
+        from agent import connect
+        try:
+            return connect.run(connections, options.connect, options.disconnect)
+        except AgentError as e:
+            print(e, file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            print("\nCancelled.")
+            return 1
     try:
         settings = Settings.load()
     except AgentError as e:
@@ -59,7 +75,8 @@ def main() -> int:
             print(e, file=sys.stderr)
             return 1
     try:
-        agent = create_agent(settings, ConsoleConfirmation(settings.speak_confirmations), use_ai=not options.no_ai,
+        agent = create_agent(settings, ConsoleConfirmation(settings.speak_confirmations), services,
+                             use_ai=not options.no_ai,
                              dry_run=options.dry_run)
     except AgentError as e:
         print(e, file=sys.stderr)
@@ -77,10 +94,17 @@ def main() -> int:
     if agent.dry_run:
         print("Dry run: nothing will really happen.")
     brain = None if options.no_ai else create_brain(agent, settings)
+    speaking = []
+
+    def remind(text: str) -> None:
+        print(f"\n*** {text} ***", flush=True)
+        for assistant in speaking:
+            assistant.announce(text)
+    ReminderClock(services.memory, remind).start()
     if options.voice:
         by_keyboard = agent.ask
         try:
-            start.run(agent, brain, settings)
+            start.run(agent, brain, settings, on_ready=speaking.append)
             return 0
         except KeyboardInterrupt:
             print()
@@ -88,6 +112,7 @@ def main() -> int:
         except AgentError as e:
             print(f"Voice is off: {e}\nContinuing in text mode.", file=sys.stderr)
             agent.ask = by_keyboard
+            speaking.clear()
     text_mode.run(agent, brain)
     return 0
 

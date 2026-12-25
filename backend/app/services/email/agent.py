@@ -4,7 +4,7 @@ from typing import Dict, Any, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.planner.agent import PlannerAgent
-from app.services.tools.plugins.email_tools import ReadEmailTool, SendEmailTool, OrganizeEmailTool, MOCK_EMAILS
+from app.services.tools.plugins.email_tools import ReadEmailTool
 from app.models.planner import Plan
 from app.core.config import settings
 
@@ -29,13 +29,8 @@ class EmailAgent:
             self.client = None
 
     async def get_inbox(self) -> List[Dict[str, Any]]:
-        """Retrieves raw emails (using mock for now)."""
-        tool = ReadEmailTool()
-        res = await tool.execute(limit=20)
-        try:
-            return json.loads(res)
-        except:
-            return []
+        """Retrieves raw emails. Raises IntegrationNotSetUp without a mailbox."""
+        return json.loads(await ReadEmailTool().execute(limit=20))
 
     async def summarize_inbox(self) -> Dict[str, Any]:
         """Summarizes recent unread emails."""

@@ -15,7 +15,7 @@ class Settings(BaseModel):
     ai_provider: Literal["ollama", "openai", "none"] = "ollama"
     ollama_url: str = Field("http://localhost:11434", pattern=r"^https?://")
     ollama_model: str = "qwen2.5:3b"
-    ollama_context_tokens: int = Field(8192, ge=4096)
+    ollama_context_tokens: int = Field(12_288, ge=4096)
     # Only for models that can think; leave empty for the others
     ollama_think: Optional[bool] = None
     openai_api_key: Optional[SecretStr] = None

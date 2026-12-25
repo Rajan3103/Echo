@@ -1,13 +1,11 @@
 """The prompt. Requests go to the AI; direct commands become the same tool calls without it."""
-import json
 import re
 from typing import Any, Callable, Optional
 
-from .apps import AppCatalog
 from .brain import Action, Answer, Brain
+from .commands import SIMPLE, parse  # noqa: F401
 from .errors import AgentError
 from .registry import Agent
-from .safety import OPENABLE_EXTENSIONS
 
 HELP = """Commands:
   open chrome | close chrome | apps
@@ -19,6 +17,14 @@ HELP = """Commands:
   type hello into notepad | clipboard | copy some text
   find budget report | open budget.xlsx | open file <name or path>
   battery | system info | lock | sleep | shutdown | shutdown in 10 minutes | cancel shutdown
+  look up tallest building    search the web and read the results here
+  remember that ... | forget ... | memory | forget everything
+  preference units: metric
+  remind me at 5pm to call Ana | reminders
+  routine work mode: open vs code; volume 20     then: work mode, or: run work mode
+  calendar | calendar today | emails | unread emails | read email from:ana
+  email ana@example.com Lunch? | Are you free at one?
+  play take five on spotify | spotify pause | now playing
   tools                       list every tool with its arguments
   call <tool> <json>          call a tool exactly as an AI would
   dry run on | dry run off    only show what would happen
@@ -33,82 +39,6 @@ AI_HELP = """Just say what you want, for example: open chrome and turn the volum
   /dry run on  only show what would happen (/dry run off)
   /resume      allow actions again after an emergency stop
   exit         leave (Ctrl+C stops a request)"""
-
-SIMPLE: dict[str, tuple[str, dict[str, Any]]] = {
-    "apps": ("list_apps", {}), "list apps": ("list_apps", {}),
-    "windows": ("list_windows", {}), "list windows": ("list_windows", {}),
-    "volume": ("get_volume", {}), "mute": ("set_mute", {"muted": True}), "unmute": ("set_mute", {"muted": False}),
-    "brightness": ("get_brightness", {}),
-    "play": ("media_key", {"action": "play_pause"}), "pause": ("media_key", {"action": "play_pause"}),
-    "next": ("media_key", {"action": "next"}), "previous": ("media_key", {"action": "previous"}),
-    "stop": ("media_key", {"action": "stop"}),
-    "screenshot": ("take_screenshot", {}), "take screenshot": ("take_screenshot", {}),
-    "take a screenshot": ("take_screenshot", {}),
-    "clipboard": ("read_clipboard", {}), "paste": ("read_clipboard", {}),
-    "battery": ("battery_status", {}), "system info": ("system_info", {}), "system": ("system_info", {}),
-    "lock": ("lock_screen", {}), "sleep": ("sleep_computer", {}),
-    "shutdown": ("shutdown_computer", {}), "shut down": ("shutdown_computer", {}),
-    "cancel shutdown": ("cancel_shutdown", {}),
-}
-SECONDS = {"second": 1, "minute": 60, "hour": 3600}
-
-
-def parse(line: str, apps: AppCatalog) -> tuple[str, dict[str, Any]]:
-    line = line.strip()
-    simple = " ".join(line.lower().split())
-    if simple in SIMPLE:
-        name, arguments = SIMPLE[simple]
-        return name, dict(arguments)
-
-    def match(pattern: str) -> Optional[re.Match]:
-        return re.fullmatch(pattern, line, re.IGNORECASE | re.DOTALL)
-
-    if m := match(r"call\s+(\w+)\s*(.*)"):
-        try:
-            arguments = json.loads(m[2] or "{}")
-        except json.JSONDecodeError as e:
-            raise AgentError(f"The arguments aren't valid JSON: {e}") from None
-        if not isinstance(arguments, dict):
-            raise AgentError("The arguments must be a JSON object.")
-        return m[1], arguments
-    if m := match(r"(volume|brightness)\s+(?:to\s+)?(\d+)\s*%?"):
-        return f"set_{m[1].lower()}", {"level": int(m[2])}
-    if m := match(r"(volume|brightness)\s+(up|down)(?:\s+(?:by\s+)?(\d+)\s*%?)?"):
-        step = int(m[3] or 10)
-        return f"set_{m[1].lower()}", {"change": step if m[2].lower() == "up" else -step}
-    if m := match(r"shut\s*down\s+in\s+(\d+)\s*(second|minute|hour)s?"):
-        return "shutdown_computer", {"delay_seconds": int(m[1]) * SECONDS[m[2].lower()]}
-    if m := match(r"search\s+(?:(google|bing|duckduckgo|youtube)\s+)?(?:for\s+)?(.+)"):
-        return "web_search", {"query": m[2], "engine": (m[1] or "google").lower()}
-    if m := match(r"google\s+(.+)"):
-        return "web_search", {"query": m[1]}
-    if m := match(r"(?:switch\s+to|switch|focus)\s+(.+)"):
-        return "switch_window", {"window": m[1]}
-    if m := match(r"type\s+(.+)\s+into\s+(.+)"):
-        return "type_text", {"text": m[1], "window": m[2]}
-    if m := match(r"type\s+(.+)"):
-        return "type_text", {"text": m[1]}
-    if m := match(r"copy\s+(.+)"):
-        return "write_clipboard", {"text": m[1]}
-    if m := match(r"find\s+(?:files?\s+)?(.+)"):
-        return "find_files", {"name": m[1]}
-    if m := match(r"(?:close|quit)\s+(.+)"):
-        return "close_app", {"app": m[1]}
-    if m := match(r"open\s+file\s+(.+)"):
-        return "open_file", {"file": m[1]}
-    if m := match(r"(?:open|launch|start)\s+(.+)"):
-        target = m[1]
-        if apps.find(target):
-            return "open_app", {"app": target}
-        if apps.website(target) or re.match(r"https?://", target, re.IGNORECASE):
-            return "open_website", {"site": target}
-        if re.search(r"[\\]", target) or target.lower().strip('"').endswith(tuple(OPENABLE_EXTENSIONS)):
-            return "open_file", {"file": target}
-        if re.fullmatch(r"[\w-]+(\.[\w-]+)+(:\d+)?(/\S*)?", target):
-            return "open_website", {"site": target}
-        return "open_app", {"app": target}
-    raise AgentError("I don't understand that. Type 'help' for the commands.")
-
 
 def describe_tools(agent: Agent) -> str:
     lines = []
@@ -136,6 +66,9 @@ def _run_command(agent: Agent, line: str, brain: Optional[Brain] = None,
         agent.resume()
         show("Ready again.")
         return
+    if routine := _routine_named(agent, line):
+        show(_run_routine(agent, brain, line, routine).text)
+        return
     try:
         name, arguments = parse(line, agent.context.apps)
     except AgentError as e:
@@ -155,7 +88,8 @@ def action_lines(answer: Answer) -> list[str]:
     def line(action: Action) -> str:
         return f"[{_LABELS[action.status]}] {action.result.message.removeprefix('[dry run] ')}"
     # Successful lookups are left out: they changed nothing and can be long
-    lines = [line(a) for a in answer.actions if not (a.read_only and a.status == "success")]
+    lines = [line(a) for a in answer.actions
+             if not (a.read_only and a.status == "success") and not a.result.steps]
     if answer.nothing_ran:
         lines.append("[no action was taken]")
     return lines
@@ -183,14 +117,35 @@ def handle_line(agent: Agent, brain: Optional[Brain], line: str, show: Callable[
         elif line.startswith("/"):
             _run_command(agent, line[1:].strip(), brain, show)
         else:
-            show(format_answer(brain.ask(line)))
+            show(format_answer(reply(agent, brain, line)))
     except KeyboardInterrupt:
         show("\nStopped.")
     return True
 
 
+def _routine_named(agent: Agent, text: str) -> Optional[str]:
+    """'Work mode.' or 'Start work mode' -> 'work mode', if there is such a routine."""
+    said = " ".join(re.sub(r"[^\w\s]", " ", text.casefold()).split())
+    if agent.context.services is None:
+        return None
+    try:
+        names = {" ".join(re.sub(r"[^\w\s]", " ", n.casefold()).split()): n for n in agent.context.services.memory.routines()}
+    except AgentError:
+        return None
+    return names.get(said) or names.get(re.sub(r"^(run|start|activate)( the)?( routine)? ", "", said))
+
+
+def _run_routine(agent: Agent, brain: Optional[Brain], text: str, name: str) -> Answer:
+    result = agent.execute("run_routine", {"name": name})
+    if brain:
+        brain.remember_command(text, "run_routine", {"name": name}, result)
+    return Answer(result.message)
+
+
 def reply(agent: Agent, brain: Optional[Brain], text: str) -> Answer:
     """Handles one request in plain words, spoken or typed."""
+    if routine := _routine_named(agent, text):
+        return _run_routine(agent, brain, text, routine)  # needs no AI
     if brain:
         return brain.ask(text)
     try:

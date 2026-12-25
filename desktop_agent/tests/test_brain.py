@@ -176,7 +176,7 @@ def test_direct_commands_are_part_of_the_context(make, agent):
 
 
 def test_history_is_limited_to_whole_turns(make):
-    brain, model = make(*[r for _ in range(4) for r in (use(("list_windows", {})), say("Noted."))], history_turns=2)
+    brain, model = make(*[r for _ in range(4) for r in (use(("list_windows", {})), say("Two windows."))], history_turns=2)
     for n in range(4):
         brain.ask(f"question {n}")
     first_request_of_last_turn = model.requests[-2]["messages"]

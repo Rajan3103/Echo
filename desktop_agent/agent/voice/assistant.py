@@ -1,5 +1,6 @@
 """The voice conversation: wake up, listen, think, speak, listen again."""
 import difflib
+import queue
 import re
 import time
 from dataclasses import dataclass, field
@@ -48,6 +49,7 @@ class VoiceAssistant:
         self._playback: Optional[Playback] = None
         self.follow_up_seconds, self.chime, self.log = follow_up_seconds, chime, log
         self._last_spoken = ""
+        self._announcements: queue.SimpleQueue[str] = queue.SimpleQueue()
         self._warned_blocked = self._warned_speaker = False
         self._wake_delay = 0.0
 
@@ -77,6 +79,10 @@ class VoiceAssistant:
         print(f"Warning: {message}")
         self.notify("notice", message)
 
+    def announce(self, text: str) -> None:
+        """Says something unasked, such as a reminder, as soon as nothing else is going on. From any thread."""
+        self._announcements.put(text)
+
     def level(self) -> float:
         """How loud Echo speaks, or else the microphone, from 0 to 1."""
         playback = self._playback
@@ -88,6 +94,10 @@ class VoiceAssistant:
                 if not self.on_typed(line.strip()):
                     return None
                 self._listen_afresh()
+                self.notify("state", "idle")
+            if not self._announcements.empty():
+                if trigger := self.say(self._announcements.get()):
+                    return trigger
                 self.notify("state", "idle")
             frame = self.mic.read()
             if self.mic.blocked and not self._warned_blocked:

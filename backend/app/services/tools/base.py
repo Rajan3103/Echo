@@ -7,6 +7,9 @@ class RiskLevel:
     MEDIUM = "MEDIUM"
     HIGH = "HIGH"
 
+class IntegrationNotSetUp(Exception):
+    """The service behind a tool isn't connected. Raised instead of returning made-up data."""
+
 class BaseTool(ABC):
     """
     Abstract base class for all Echo plugins/tools.

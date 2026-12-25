@@ -25,6 +25,10 @@ class ToolResult(BaseModel):
     unknown: bool = False
     # You didn't confirm it
     declined: bool = False
+    # What a routine did, step by step
+    steps: list["Step"] = []
+    # Set if a step returned text that others may have written
+    untrusted: Optional[str] = None
 
     @property
     def succeeded(self) -> bool:
@@ -32,10 +36,17 @@ class ToolResult(BaseModel):
         return self.ok and not self.dry_run and not self.unknown
 
 
+class Step(BaseModel):
+    tool: str
+    arguments: dict[str, Any]
+    result: ToolResult
+
+
 @dataclass
 class Context:
     os: Any  # WindowsOS, or a fake in tests. Tools get it wrapped in a GuardedOS.
     apps: AppCatalog
+    services: Any = None  # memory, search, calendar, gmail, spotify; see services.py
     # True once a tool must stop: it timed out, or the emergency stop was pressed
     halted: Callable[[], bool] = lambda: False
     # What the plan picked, so that the tool acts on exactly what was confirmed
@@ -63,6 +74,10 @@ class Tool:
     untrusted: Optional[str] = None
     # Could carry private text to a website
     sends_data: bool = False
+    # Leaves something behind that later conversations or your calendar will hold
+    persists: bool = False
+    # Returns other tool calls to make. Each goes through execute() by itself.
+    composite: bool = False
     # Never written to the action log
     secret_args: frozenset[str] = frozenset()
     secret_output: bool = False
@@ -183,8 +198,10 @@ class Agent:
             reasons.append(self.also_confirm[name])
         if after_reading and tool.sends_data:
             reasons.append(f"Echo has read text from {after_reading}, which could be sent along")
+        if after_reading and tool.persists:
+            reasons.append(f"Echo has read text from {after_reading}, which could have suggested this")
 
-        if self.dry_run:
+        if self.dry_run and not tool.composite:
             note["decision"] = "dry run"
             asks = " (would ask you to confirm first)" if reasons else ""
             return ToolResult(ok=True, dry_run=True, message=f"[dry run] {name} {args.model_dump(mode='json')}{asks}")
@@ -193,7 +210,7 @@ class Agent:
             return ToolResult(ok=False, message=f"The emergency stop is active, so {name} was not run.")
 
         plan, approved = None, None
-        if reasons:
+        if reasons and not self.dry_run:
             # Planning runs without any approval, so it can only look
             plan = self._run(tool, lambda context: self._plan(tool, args, context), None, None)
             if isinstance(plan, ToolResult):
@@ -205,10 +222,30 @@ class Agent:
                 return ToolResult(ok=False, declined=True, message=f"{name} was not run, because {why}.")
             approved = tool.risk
         else:
-            note["decision"] = "automatic"
+            note["decision"] = "dry run" if self.dry_run else "automatic"
         if approved is Risk.POWER:
             self._may_have_shut_down = True
-        return self._run(tool, lambda context: tool.run(args, context), approved, plan and plan.target)
+        result = self._run(tool, lambda context: tool.run(args, context), approved, plan and plan.target)
+        return self._run_steps(result, after_reading) if tool.composite and result.ok else result
+
+    def _run_steps(self, routine: ToolResult, after_reading: Optional[str]) -> ToolResult:
+        """Runs what a routine asks for. Risky steps are confirmed one by one, like any other call."""
+        steps: list[Step] = []
+        for name, arguments in routine.data["calls"]:
+            if self.stop.is_set():
+                break
+            result = self.execute(name, arguments, source="routine", after_reading=after_reading)
+            if result.ok and self.tools[name].untrusted:
+                after_reading = self.tools[name].untrusted
+            steps.append(Step(tool=name, arguments=arguments, result=result))
+        total, worked = len(routine.data["calls"]), sum(step.result.ok for step in steps)
+        lines = [f"- {step.result.message}" for step in steps]
+        if len(steps) < total:
+            lines.append(f"- {total - len(steps)} step(s) were not run, because of the emergency stop.")
+        return ToolResult(ok=worked == total, message="\n".join([
+            f"{'[dry run] ' if self.dry_run else ''}{routine.message}: {worked} of {total} steps worked.", *lines]),
+            steps=steps, dry_run=self.dry_run, untrusted=next((
+                self.tools[s.tool].untrusted for s in steps if s.result.ok and self.tools[s.tool].untrusted), None))
 
     @staticmethod
     def _plan(tool: Tool, args: Args, context: Context) -> Plan:
@@ -223,7 +260,9 @@ class Agent:
 
         def halted() -> bool:
             return cancelled.is_set() or self.stop.is_set()
-        context = replace(self.context, os=GuardedOS(self.context.os, approved, halted), halted=halted, target=target)
+        services = self.context.services
+        context = replace(self.context, os=GuardedOS(self.context.os, approved, halted), halted=halted, target=target,
+                          services=services and services.guarded(approved, halted))
         try:
             return self._worker.run(lambda: function(context), self.tool_timeout, self.stop)
         except TimeoutError:
